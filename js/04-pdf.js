@@ -61,3 +61,24 @@ function teamPdf(team,y,mo){const d=pdfNew();d.page();let yy=pdfHead(d,'Riepilog
  yy=pdfTable(d,yy,[{h:'Dipendente',w:195},{h:'Lavoro',w:64,al:'r'},{h:'Straord.',w:64,al:'r'},{h:'Permesso',w:64,al:'r'},{h:'Ferie',w:64,al:'r'},{h:'Malattia',w:64,al:'r'}],
   [...team.map((t,i)=>({c:[t[0],...t.slice(2)],fill:i%2?'#f8f9fc':null})),{c:['Totale',...[2,3,4,5,6].map(i=>f1(sum(i)))],b:1,fill:'#e8ebf5'}]);
  pdfSave(d,'team-'+y+'-'+pad(mo+1)+'.pdf')}
+/* rapporto di intervento del ticket, da dare al cliente: SENZA prezzi.
+   Cliente, lavoro richiesto, tecnici, ore, materiale usato con seriali, note e spazio per le firme. */
+const tixPdfName=t=>('Rapporto intervento - '+(t.title||'ticket')).replace(/[\\/:*?"<>|]+/g,'-').replace(/[.\s]+$/,'').slice(0,100)+'.pdf';
+const tixTec=t=>{const r=t.rep||{},s=new Set([...(t.assignees||[]),...Object.keys(t.clk||{})]);if(!s.size&&r.by)s.add(r.by);return[...s].map(nm).join(', ')};
+function tixPdf(t,cli){const d=pdfNew(),r=t.rep||{},M=40,MW=d.W-2*M,lim=d.H-70,K=118;cli=cli||{};d.page();
+ const dt=new Date(t.doneAt||r.at||Date.now()).toLocaleDateString('it-IT');
+ let y=pdfHead(d,'Rapporto di intervento','Data intervento: '+dt+(t.preventivo?.numero?' · Rif. preventivo n. '+t.preventivo.numero:''));
+ const need=h=>{if(y+h>lim){d.page();y=50}},
+  sec=s=>{need(46);y+=10;d.text(M,y,s,10.5,{b:1,c:'#4f46e5'});y+=5;d.line(M,y,d.W-M,y,.4,'#c9d0de');y+=15},
+  kv=(k,v)=>{if(!v)return;pdfWrap(v,9.5,0,MW-K).forEach((l,i)=>{need(13);if(!i)d.text(M,y,k,9.5,{c:'#5b6578'});d.text(M+K,y,l,9.5,{c:'#1a2233'});y+=13})};
+ if(cli.nome||cli.email){sec('Cliente');kv('Cliente',cli.nome);kv('Email',cli.email)}
+ sec('Intervento');kv('Oggetto',t.title);kv('Richiesta',t.desc);kv('Data',dt);kv('Tecnico',tixTec(t));kv('Ore di lavoro',r.min?fmtMin(r.min):'');
+ const mat=(r.mat||[]).filter(m=>m.d);
+ if(mat.length){sec('Materiale usato');const rows=[];
+  mat.forEach((m,i)=>{const f=i%2?'#f8f9fc':null;rows.push({c:[m.d,m.q||''],fill:f});
+   if(m.sn)pdfWrap('S/N: '+m.sn,8.5,0,MW-95).forEach(l=>rows.push({c:['   '+l,''],fill:f,col:'#5b6578'}))});
+  y=pdfTable(d,y,[{h:'Materiale',w:MW-80},{h:'Quantità',w:80,al:'r'}],rows)+6}
+ if(r.note){sec('Note');pdfWrap(r.note,9.5,0,MW).forEach(l=>{need(13);d.text(M,y,l,9.5,{c:'#1a2233'});y+=13})}
+ need(80);y+=56;d.line(M,y,M+190,y,.6,'#1a2233');d.line(d.W-M-190,y,d.W-M,y,.6,'#1a2233');
+ d.text(M,y+12,'Firma del tecnico',8.5,{c:'#5b6578'});d.text(d.W-M-190,y+12,'Firma del cliente',8.5,{c:'#5b6578'});
+ return d.build(pdfFoot)}
