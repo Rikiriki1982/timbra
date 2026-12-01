@@ -91,7 +91,7 @@ async function ticketModal(a){
     const set=new Set(au);ag.forEach(id=>{const g=T.groups.find(x=>x.id===id);(g&&g.members||[]).forEach(m=>{if(T.users.some(u=>u.id===m))set.add(m)})});
     const data={title:t,desc:$("#tkD").value,due:$("#tkDue").value,status:"Fare",photo:"",time:$("#tkTime").value,dur:+$("#tkDur").value,rem:60,prio:$("#tkPr").value,doneAt:0,
       assignUsers:au,groups:ag,gnames:ag.map(id=>(T.groups.find(x=>x.id===id)||{}).name).filter(Boolean),assignees:[...set],
-      uid:store.uid,created:Date.now(),preventivo:{id:a.id,numero:a.numero},matPrev:ticketMat(a)};
+      uid:store.uid,created:Date.now(),preventivo:{id:a.id,numero:a.numero},cliente:{nome:c.nome||"",email:c.email||""},matPrev:ticketMat(a)};
     const id=(crypto.randomUUID&&crypto.randomUUID())||uid()+uid(),b=$("#tkOk");b.disabled=true;b.textContent="Creo…";
     const r=await store.sb.from("docs").insert({coll:"tix",id,data});
     if(r.error){b.disabled=false;b.textContent="Crea ticket";return toast("Ticket non creato: "+r.error.message)}

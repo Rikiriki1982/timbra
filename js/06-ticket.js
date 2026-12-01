@@ -23,7 +23,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
  modal(t.title,E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
    t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,
    ln('Scadenza',t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
-   ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('button',{class:'btn gh sm',style:'margin-top:6px',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'):null,
+   ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
    E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa','Fatto'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
     S.staff[uid]?.calSync&&t.due?E('button',{class:'btn gh sm',onclick:()=>calModal(t)},'📅 Calendario'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
@@ -326,11 +326,34 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
   const mat=[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
    u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now()}};
   if(!done){u.status='Fatto';u.doneAt=Date.now()}
-  run(db.doc('tix/'+t.id).update(u));close();toast(done?'Materiale e ore salvati':'Ticket completato: spostato in Archivio 🗄')};
+  if(r.cli)u.rep.cli=r.cli;if(r.inv)u.rep.inv=r.inv;                 // dati del cliente e invio del rapporto restano
+  run(db.doc('tix/'+t.id).update(u));close();toast(done?'Materiale e ore salvati':'Ticket completato: spostato in Archivio 🗄');return{...t,...u}},
+  send=()=>{const x=save();if(x)setTimeout(()=>tixSend(x),50)};
  modal((done?'🧰 ':'✓ Completa · ')+t.title,E('div',{},dl,
   E('div',{class:'f'},E('span',{},'Materiale usato'+(!(r.mat||[]).length&&(t.matPrev||[]).length?' (dal preventivo: correggi se serve)':'')),rows,E('button',{class:'btn gh sm',onclick:()=>addRow().focus()},'➕ Aggiungi materiale')),
   E('div',{class:'f'},E('span',{},'Ore di lavoro'+(!r.min&&!done&&cm?' (dal cronometro: correggi se serve)':'')),E('div',{class:'row',style:'margin:0'},hh,'ore',mm,'minuti'),
    t.clk&&Object.keys(t.clk).length?E('div',{class:'mu',style:'font-size:13px;margin-top:4px'},'⏱️ Cronometro: '+clkTxt(t.clk,1)+(Object.keys(t.clk).length>1?' · totale '+fmtMin(cm):'')):null),
   fld('Pagina OneNote (facoltativa)',ln),E('p',{class:'mu',style:'margin:-6px 0 10px;font-size:13px'},'In OneNote: tasto destro sulla pagina → «Copia collegamento alla pagina», poi incolla qui.'),
   fld('Note',no),msg),
-  [E('button',{class:'btn gh',onclick:close},'Annulla'),E('button',{class:'btn ok',onclick:save},done?'Salva':'✓ Completa')])}
+  [E('button',{class:'btn gh',onclick:close},'Annulla'),done?null:E('button',{class:'btn gh',onclick:send},'📄 Completa e invia PDF'),E('button',{class:'btn ok',onclick:save},done?'Salva':'✓ Completa')])}
+/* rapporto di intervento in PDF (senza prezzi) da mandare al cliente: gratis, con le app di posta del telefono/computer.
+   Nome ed email del cliente restano nel ticket (rep.cli) e l'invio viene segnato (rep.inv), così la volta dopo sono già scritti. */
+const canShareF=(()=>{try{return!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'p.pdf',{type:'application/pdf'})]}))}catch(e){return false}})();
+async function tixCli(t){const r=t.rep||{};if(r.cli&&(r.cli.nome||r.cli.email))return r.cli;if(t.cliente)return t.cliente;
+ if(isA()&&t.preventivo?.id)try{const c=(await db.doc('prevq/'+t.preventivo.id).get()).data()?.cliente;if(c)return{nome:c.nome||'',email:c.email||''}}catch(e){}
+ return{nome:'',email:''}}
+async function tixSend(t){const c=await tixCli(t),r=t.rep||{},az=cf().name,
+ cn=E('input',{value:c.nome||'',placeholder:'Nome del cliente'}),em=E('input',{type:'email',value:c.email||'',placeholder:'nome@cliente.it'}),
+ sb=E('input',{value:('Rapporto di intervento – '+(t.title||'')).slice(0,150)}),
+ tx=E('textarea',{rows:7},'Gentile '+(c.nome||'cliente')+',\n\nin allegato il rapporto dell\'intervento del '+new Date(t.doneAt||r.at||Date.now()).toLocaleDateString('it-IT')+(t.title?' («'+t.title.replace(/\s+/g,' ')+'»)':'')+'.\n\nRestiamo a disposizione per qualsiasi chiarimento.\n\nCordiali saluti'+(az?'\n'+az:'')),
+ pdf=()=>tixPdf(t,{nome:cn.value.trim(),email:em.value.trim()}),
+ file=()=>new File([pdf()],tixPdfName(t),{type:'application/pdf'}),
+ down=()=>{const a=E('a',{href:URL.createObjectURL(file()),download:tixPdfName(t)});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
+ mark=via=>{const cli={nome:cn.value.trim(),email:em.value.trim()},u={rep:{...r,cli}};if(via)u.rep.inv={at:Date.now(),a:cli.email,via,by:uid};run(db.doc('tix/'+t.id).update(u))};
+ modal('📄 Rapporto di intervento',E('div',{},
+  E('p',{class:'mu',style:'margin:0 0 8px;font-size:13px'},'PDF senza prezzi: lavoro svolto, ore, materiale con seriali, note e spazio per le firme.'+(r.inv?.at?' Già inviato il '+fmtI(r.inv.at)+(r.inv.a?' a '+r.inv.a:'')+'.':'')),
+  fld('Cliente',cn),fld('Email del cliente',em),fld('Oggetto',sb),fld('Testo',tx)),
+  [...(canShareF?[E('button',{class:'btn ok',onclick:async()=>{try{await navigator.share({files:[file()],title:sb.value,text:tx.value});mark('condivisione');close();toast('Rapporto inviato')}catch(e){if(e&&e.name!=='AbortError')toast('Condivisione non riuscita: usa «Email»')}}},'📤 Condividi')]:[]),
+   E('button',{class:'btn'+(canShareF?'':' ok'),title:'Si apre la posta con il testo già scritto; il PDF si scarica e va allegato',onclick:()=>{down();const u='mailto:'+encodeURIComponent(em.value.trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(sb.value)+'&body='+encodeURIComponent(tx.value);setTimeout(()=>{location.href=u},600);mark('email');close();toast('PDF scaricato: allegalo alla email che si apre')}},'✉️ Email'),
+   E('button',{class:'btn gh',onclick:()=>{down();mark('');toast('PDF scaricato')}},'⬇️ Scarica PDF'),
+   E('button',{class:'btn gh',onclick:close},'Chiudi')])}
