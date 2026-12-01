@@ -17,6 +17,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - creazione di un ticket e chiusura; storico modifiche del ticket (chi, quando, cosa)
 - l'ordine dei file divisi in `js/` e `preventivi/js/` (`controlla-ordine.js`)
 - preventivi: accesso solo per Proprietario/Admin, totali, PDF, archivio online, riapertura dal PDF,
+  anteprima ferma su computer e modificabile cliccandola,
   unione delle modifiche di due admin
 - completamento del ticket con materiale usato (dal listino, con seriali), ore di lavoro e link alla pagina OneNote;
   il ticket creato da un preventivo nasce con il materiale del preventivo
