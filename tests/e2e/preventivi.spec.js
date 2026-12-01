@@ -122,3 +122,46 @@ test('PDF: codice SDI solo se spuntato, CAP e provincia nella sede legale',async
   await expect(sheet).toContainText('Cod. SDI UFABCD');
   expect(page.errors).toEqual([]);
 });
+
+test('anteprima su computer: resta ferma e si modifica cliccandola',async({page})=>{
+  await page.setViewportSize({width:1440,height:860});
+  await page.goto('/preventivi/');
+  await expect(page.locator('#syncSt')).toContainText('Salvato');
+  await page.locator('#c_nome').fill('Cliente Prova Srl');
+  await page.locator('#q_oggetto').fill('Impianto di rete');
+  await page.getByRole('button',{name:'+ Voce'}).first().click();
+  await page.getByPlaceholder('Descrizione breve').fill('Switch 8 porte');
+  await page.locator('#rows [data-k=prezzo]').fill('50');
+  // l'anteprima resta ferma mentre scorre il modulo
+  const y0=(await page.locator('.sheet-wrap').boundingBox()).y;
+  await page.mouse.move(300,500);await page.mouse.wheel(0,900);
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(300);
+  expect(Math.abs((await page.locator('.sheet-wrap').boundingBox()).y-y0)).toBeLessThan(90);
+  // clic sul nome del cliente nell'anteprima: si apre la casella, scrivendo cambia il modulo e il documento
+  await page.locator('#sheet [data-f=c_nome]').click();
+  const ed=page.locator('.pv-ed .inp');
+  await expect(ed).toHaveValue('Cliente Prova Srl');
+  await expect(page.locator('#c_nome')).toHaveClass(/pv-on/);
+  await expect(page.locator('#c_nome')).toBeInViewport();
+  await ed.fill('Comune di Roncaro');
+  await expect(page.locator('#c_nome')).toHaveValue('Comune di Roncaro');
+  await expect(page.locator('#sheet')).toContainText('Comune di Roncaro');
+  await ed.press('Enter');
+  await expect(page.locator('.pv-ed')).toHaveCount(0);
+  // anche le voci: clic sul prezzo della riga
+  await page.locator('#sheet [data-f="r:0:prezzo"]').click();
+  await page.locator('.pv-ed .inp').fill('80');
+  await expect(page.locator('#rows [data-k=prezzo]')).toHaveValue('80');
+  await expect(page.locator('#sheet')).toContainText('80,00');
+  expect(page.errors).toEqual([]);
+});
+
+test('anteprima su telefono: nessuna modifica dal documento',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  await page.goto('/preventivi/');
+  await expect(page.locator('#syncSt')).toContainText('Salvato');
+  await page.locator('#q_oggetto').fill('Impianto di rete');
+  await page.locator('#sheet [data-f=q_oggetto]').click();
+  await expect(page.locator('.pv-ed')).toHaveCount(0);
+  expect(await page.locator('.sheet-wrap').evaluate(e=>getComputedStyle(e).position)).toBe('static');
+});
