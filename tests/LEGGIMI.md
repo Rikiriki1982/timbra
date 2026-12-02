@@ -22,6 +22,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - completamento del ticket con materiale usato (dal listino, con seriali), ore di lavoro e link alla pagina OneNote;
   il ticket creato da un preventivo nasce con il materiale del preventivo
 - rapporto di intervento in PDF alla chiusura del ticket (senza prezzi, con cliente, materiale e seriali), da scaricare o mandare al cliente
+- ticket scaduti: notifica a fine giornata, riquadro all'apertura con ripianifica al giorno lavorativo successivo (salta i festivi), altra data, cancella, «più tardi»; l'assegnato può cambiare solo la data
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro
 
 Il risultato si vede su GitHub, scheda **Actions**: ✅ tutto bene, ❌ qualcosa si è rotto.

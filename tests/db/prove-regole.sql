@@ -229,4 +229,24 @@ do $$ declare c jsonb := (select data->'clk'->'00000000-0000-4000-8000-000000000
   assert (select count(*) from public.tix_log where tix_id = 't11' and changes ? 'clk') >= 3, 'lo storico deve registrare avvio e pausa';
 end $$;
 
+-- ticket scaduto: avviso a fine giornata (uscita 18:00) a chi l'ha inserito e agli assegnati, una volta sola;
+-- Mario (assegnato) può ripianificarlo cambiando solo la data, e lo storico lo registra
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
+insert into public.docs (coll, id, data) values ('tix', 't13', '{"uid":"00000000-0000-4000-8000-000000000001","title":"Allarme","status":"Fare","due":"2026-12-01","assignees":["00000000-0000-4000-8000-000000000002"]}');
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-12-01 17:59 Europe/Rome') where tag = 'latet13') = 0, 'il ticket non è ancora scaduto';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-01 18:00 Europe/Rome') where tag = 'latet13') = 2, 'alla scadenza avvisa chi l''ha inserito e l''assegnato';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-01 18:01 Europe/Rome') where tag = 'latet13') = 0, 'l''avviso di scadenza arriva una volta sola';
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+update public.docs set data = data || '{"due":"2026-12-02","title":"cambiato"}' where id = 't13';
+reset role;
+do $$ declare d jsonb := (select data from public.docs where id = 't13'); begin
+  assert d->>'due' = '2026-12-02' and d->>'title' = 'Allarme', 'l''assegnato può cambiare solo la data di scadenza';
+  assert exists (select 1 from public.tix_log where tix_id = 't13' and changes ? 'due'), 'lo storico deve registrare la nuova scadenza';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-02 18:00 Europe/Rome') where tag = 'latet13') = 2, 'ripianificato: alla nuova scadenza si avvisa di nuovo';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-04 18:00 Europe/Rome') where tag = 'latet13') = 0, 'scaduto da più di un giorno: niente notifica (ci pensa l''app)';
+end $$;
+
 select 'Tutte le prove del database sono passate' as esito;

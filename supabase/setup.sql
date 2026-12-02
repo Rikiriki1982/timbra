@@ -340,7 +340,9 @@ begin
         || case when jsonb_typeof(new.data->'rep') = 'object' then jsonb_build_object('rep', new.data->'rep') else '{}'::jsonb end
         || case when jsonb_typeof(new.data->'doneAt') = 'number' then jsonb_build_object('doneAt', new.data->'doneAt') else '{}'::jsonb end
         -- e può usare il proprio cronometro del lavoro (Avvio / Pausa / Fine: lo calcola il trigger tix_clock)
-        || case when new.data->>'clk_do' in ('start','pause','stop') then jsonb_build_object('clk_do', new.data->'clk_do') else '{}'::jsonb end;
+        || case when new.data->>'clk_do' in ('start','pause','stop') then jsonb_build_object('clk_do', new.data->'clk_do') else '{}'::jsonb end
+        -- e se il ticket è scaduto può ripianificarlo: solo la data di scadenza (resta nello storico)
+        || case when new.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' then jsonb_build_object('due', new.data->'due') else '{}'::jsonb end;
     end if;
     return new;
   end if;
@@ -633,12 +635,34 @@ begin
     if rem <= 0 then continue; end if;
     due := ((t.data->>'due') || ' ' || (t.data->>'time'))::timestamp at time zone tz;
     if p_now >= due - rem * interval '1 minute' and p_now < due + interval '30 minutes' then
-      insert into push_log(key) values ('tix:' || t.id || ':' || rem) on conflict do nothing;
+      insert into push_log(key) values ('tix:' || t.id || ':' || (t.data->>'due') || ':' || rem) on conflict do nothing;
       get diagnostics n = row_count;
       if n = 1 then
         for who in select distinct v::uuid from (select t.data->>'uid' as v union select jsonb_array_elements_text(case when jsonb_typeof(t.data->'assignees') = 'array' then t.data->'assignees' else '[]'::jsonb end)) z
                     where v ~ '^[0-9a-f-]{36}$' loop
           user_id := who; title := 'Ticket in scadenza'; body := coalesce(t.data->>'title', '') || ' · ' || (t.data->>'due') || ' ' || (t.data->>'time'); tag := 'tix' || t.id; return next;
+        end loop;
+      end if;
+    end if;
+  end loop;
+
+  -- ticket scaduto (non segnato «Fatto»): scade a fine giornata (orario di uscita della ditta)
+  -- o alla fine dell'intervento se finisce più tardi; un avviso solo, entro un giorno dalla scadenza,
+  -- a chi l'ha inserito e agli assegnati. Nell'app si sceglie se ripianificarlo, cambiarlo o cancellarlo.
+  for t in select x.id, x.data from docs x where x.coll = 'tix' and coalesce(x.data->>'status', 'Fare') <> 'Fatto'
+             and x.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' loop
+    tout := public.hhmm_min(cfg->>'out', 1080);
+    if t.data->>'time' ~ '^\d{1,2}:\d{2}$' then
+      tout := greatest(tout, least(1439, public.hhmm_min(t.data->>'time', 0) + case when t.data->>'dur' ~ '^\d{1,4}(\.\d+)?$' then (t.data->>'dur')::numeric::int else 60 end));
+    end if;
+    due := (t.data->>'due')::date::timestamp at time zone tz + tout * interval '1 minute';
+    if p_now >= due and p_now < due + interval '1 day' then
+      insert into push_log(key) values ('late:' || t.id || ':' || (t.data->>'due')) on conflict do nothing;
+      get diagnostics n = row_count;
+      if n = 1 then
+        for who in select distinct v::uuid from (select t.data->>'uid' as v union select jsonb_array_elements_text(case when jsonb_typeof(t.data->'assignees') = 'array' then t.data->'assignees' else '[]'::jsonb end)) z
+                    where v ~ '^[0-9a-f-]{36}$' loop
+          user_id := who; title := 'Ticket scaduto'; body := coalesce(t.data->>'title', '') || ' non è stato segnato come fatto entro il ' || to_char((t.data->>'due')::date, 'DD/MM') || '. Apri l''app per ripianificarlo, modificarlo o cancellarlo.'; tag := 'late' || t.id; return next;
         end loop;
       end if;
     end if;
