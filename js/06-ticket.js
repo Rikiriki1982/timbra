@@ -26,6 +26,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
    ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
    E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa','Fatto'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
     S.staff[uid]?.calSync&&t.due?E('button',{class:'btn gh sm',onclick:()=>calModal(t)},'📅 Calendario'):null,
+    isLate(t)&&canMove(t)?E('button',{class:'btn gh sm',onclick:()=>lateModal([t])},'⏰ Ripianifica'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
     hist?.tix?E('button',{class:'btn gh sm',onclick:()=>tixHist(t)},'🕓 Storico modifiche'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{})})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
@@ -214,7 +215,8 @@ const FAQ=[
 ['Dove vanno i ticket completati?','Quando premi ✓ il ticket va in 🗄 Archivio e sparisce da Agenda, Giornata, Settimana ed Elenco. Dall\'Archivio puoi riaprirlo con ↩.'],
 ['Cosa sono gli avvisi di accavallamento?','Se inserisci un ticket per la stessa persona nello stesso giorno ti avviso subito, anche con orari diversi (⚠️). Se gli orari, tenendo conto della Durata, si sovrappongono compare ⛔ e devi confermare con «Salva comunque». Il controllo vale per i ticket che puoi vedere.'],
 ['Come modifico più ticket insieme?','Nella pagina Ticket tocca «☑ Seleziona», spunta i ticket (o «Tutti/nessuno») e usa la barra in basso: ✏️ Modifica cambia stato, urgenza, scadenza, promemoria e assegnatari di tutti in un colpo, ✓ Fatti li chiude, 🗑 li elimina.'],
-['Posso assegnare un ticket anche se sono un utente?','Sì: quando crei o modifichi un tuo ticket scegli a chi assegnarlo tra colleghi e gruppi. Chi lo riceve può cambiarne solo lo stato.'],
+['Posso assegnare un ticket anche se sono un utente?','Sì: quando crei o modifichi un tuo ticket scegli a chi assegnarlo tra colleghi e gruppi. Chi lo riceve può cambiarne lo stato e, se è scaduto, ripianificarlo.'],
+['Cosa succede se un ticket scade senza essere fatto?','A fine giornata (all\'orario di uscita della ditta, o alla fine dell\'intervento se finisce dopo) chi l\'ha inserito e chi è assegnato ricevono la notifica «Ticket scaduto». Aprendo l\'app compare il riquadro ⏰: «Ripianifica» lo sposta al giorno lavorativo successivo (salta festivi, giorni di riposo e ferie), «Scegli la data» per un altro giorno, oppure «È fatto», «Modifica» o «Cancella». «Più tardi» lo richiede domani. Ogni cambio finisce nello storico del ticket.'],
 ['Come si usano i gruppi?','In Team crea un gruppo (per esempio «Tecnici») e scegli i membri. Assegnando un ticket al gruppo lo ricevono tutti i membri attivi.'],
 ['Come invito un dipendente?','Con «Invita» inserisci email, nome e ruolo e scegli se mandare l\'email o ottenere un link da inviare tu. L\'accesso è solo su invito. Con «Link di accesso» generi un nuovo link per reimpostare la password.'],
 ['Disattivare, riattivare o eliminare un utente?','«Disattiva» blocca l\'accesso senza cancellare nulla; «Riattiva» lo ripristina con tutto lo storico. «Elimina utente» lo rimuove e ti chiede se conservare lo storico delle timbrature.'],
@@ -357,3 +359,35 @@ async function tixSend(t){const c=await tixCli(t),r=t.rep||{},az=cf().name,
    E('button',{class:'btn'+(canShareF?'':' ok'),title:'Si apre la posta con il testo già scritto; il PDF si scarica e va allegato',onclick:()=>{down();const u='mailto:'+encodeURIComponent(em.value.trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(sb.value)+'&body='+encodeURIComponent(tx.value);setTimeout(()=>{location.href=u},600);mark('email');close();toast('PDF scaricato: allegalo alla email che si apre')}},'✉️ Email'),
    E('button',{class:'btn gh',onclick:()=>{down();mark('');toast('PDF scaricato')}},'⬇️ Scarica PDF'),
    E('button',{class:'btn gh',onclick:close},'Chiudi')])}
+
+/* ticket scaduti: se non è segnato «Fatto» entro la scadenza (fine giornata = orario di uscita della ditta,
+   o fine dell'intervento se finisce dopo) arriva la notifica e l'app chiede cosa fare: ripianificare al giorno
+   lavorativo successivo, scegliere un'altra data, segnarlo fatto, modificarlo o cancellarlo */
+const lateAt=t=>{const o=cf().out;if(!t.time)return t.due+' '+o;const m=Math.min(1439,mn(t.time)+tdur(t)),e=pad(Math.floor(m/60))+':'+pad(m%60);return t.due+' '+(e>o?e:o)},
+ isLate=t=>t.status!=='Fatto'&&/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&lateAt(t)<=today()+' '+hm(new Date()),
+ canMove=t=>tEd(t)||(t.assignees||[]).includes(uid),
+ lateSnz=v=>{try{if(v)localStorage.setItem('late_snz',JSON.stringify(v));return JSON.parse(localStorage.getItem('late_snz')||'{}')}catch(e){return v||{}}};
+const lateGone=new Set(),lateSeen=new Set();
+/* primo giorno lavorativo dopo la scadenza (non prima di oggi): niente festivi, giorni di riposo, ferie o malattia approvate */
+function nextWd(t){const T=today(),now=hm(new Date()),ps=people(t),away=(u,d)=>reqsOn(u,d).some(q=>q.status==='approved'&&!hrly(q));
+ let d=addD(t.due,1);if(d<T)d=T;
+ for(let i=0;i<120;i++,d=addD(d,1)){if(d===T&&now>=cf().out)continue;if(ps.some(u=>sch(u,d)&&!away(u,d)))return d}
+ return addD(T,1)}
+function lateList(){const T=today(),z=lateSnz();return Object.values(S.tix).filter(t=>mineT(t,uid)&&isLate(t)&&!lateGone.has(t.id+'@'+t.due)&&z[t.id]!==t.due+'@'+T).sort(tSort)}
+/* all'apertura dell'app (e quando ci si torna): mostra solo i ticket scaduti non ancora mostrati */
+function lateCheck(){if(!uid||$('#ov'))return false;const l=lateList().filter(t=>!lateSeen.has(t.id+'@'+t.due));if(!l.length)return false;lateModal(l);return true}
+function lateModal(l){l=l||lateList();if(!l.length){close();return}l.forEach(t=>lateSeen.add(t.id+'@'+t.due));
+ const T=today(),again=()=>{const r=lateList();r.length?lateModal(r):close()},
+  later=()=>{const z=lateSnz();for(const k in z)if(!k||String(z[k]).slice(-10)<T)delete z[k];l.forEach(t=>z[t.id]=t.due+'@'+T);lateSnz(z);close();toast('Te lo richiedo domani')},
+  mv=async(t,d)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return toast('Scegli la data');const k=t.id+'@'+t.due;lateGone.add(k);
+   try{await db.doc('tix/'+t.id).update({due:d})}catch(e){lateGone.delete(k);return err(e)}toast('«'+t.title+'» ripianificato a '+fmtD(d));again()},
+  card=t=>{const nd=nextWd(t),dt=E('input',{type:'date',min:T,value:nd}),pick=E('div',{class:'row',style:'display:none;margin-top:6px'},dt,E('button',{class:'btn sm',onclick:()=>mv(t,dt.value)},'Sposta qui')),mov=canMove(t),ed=tEd(t);
+   return E('div',{class:'card',style:'margin:8px 0'},E('b',{},t.title),
+    E('div',{class:'mu'},'Scadenza: '+fmtD(t.due)+(t.time?' alle '+t.time:'')+((t.assignees||[]).length?' · 👤 '+t.assignees.map(nm).join(', '):'')),
+    mov?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn ok sm',onclick:()=>mv(t,nd)},'📅 Ripianifica a '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>{pick.style.display=pick.style.display==='none'?'flex':'none'}},'🗓 Scegli la data')):null,
+    pick,
+    E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},'✓ È fatto'),
+     ed?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
+     ed?E('button',{class:'btn gh sm',onclick:()=>ask('Cancellare il ticket «'+t.title+'»?',()=>{lateGone.add(t.id+'@'+t.due);run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});toast('Ticket cancellato');again()},'Cancella')},'🗑 Cancella'):null))};
+ modal('⏰ '+(l.length===1?'Ticket scaduto':l.length+' ticket scaduti'),E('div',{},E('p',{class:'mu',style:'margin:0'},(l.length===1?'Non è stato segnato come fatto':'Non sono stati segnati come fatti')+' entro la scadenza. Cosa vuoi fare?'),...l.map(card)),
+  [E('button',{class:'btn gh',onclick:later},'Più tardi')])}
