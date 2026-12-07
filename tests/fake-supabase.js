@@ -58,6 +58,9 @@ function query(table){
     then(res,rej){return Promise.resolve().then(run).then(res,rej)}
   };
   function run(){
+    // prove senza internet: __offline simula la rete assente, __rifiuta un server che non accetta le scritture
+    if(localStorage.getItem('__offline'))return{data:null,error:{message:'TypeError: Failed to fetch'}};
+    if(op!=='select'&&localStorage.getItem('__rifiuta'))return{data:null,error:{message:'new row violates row-level security policy'}};
     const s=st(),T=s.tables[table]=s.tables[table]||[],uid=s.session&&s.session.user.id,ok=r=>f.every(fn=>fn(r));
     let out=[];
     if(op==='insert'||op==='upsert'){
@@ -92,7 +95,7 @@ function createClient(){
   const listeners=[];
   return{
     from:query,
-    rpc:async(name,args)=>{const s=st();s.calls.push({rpc:name,args});save(s);const r=(s.rpc||{})[name];return{data:r===undefined?[]:r,error:null}},
+    rpc:async(name,args)=>{if(localStorage.getItem('__offline'))return{data:null,error:{message:'TypeError: Failed to fetch'}};const s=st();s.calls.push({rpc:name,args});save(s);const r=(s.rpc||{})[name];return{data:r===undefined?[]:r,error:null}},
     channel:()=>{const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>{}};return c},
     removeChannel:()=>{},
     auth:{

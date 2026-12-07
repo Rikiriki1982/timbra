@@ -48,7 +48,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clea
 const reqsOn=(u,dt,m)=>Object.values(S.reqs).filter(q=>q.uid===u&&q.status!=='rejected'&&(m||q.type!=='modifica')&&q.from<=dt&&dt<=q.to);
 const mineT=(t,u)=>t.uid===u||(t.assignees||[]).includes(u),tixOn=(u,dt)=>Object.values(S.tix).filter(t=>mineT(t,u)&&t.due===dt);
 const err=e=>toast('Errore: '+(e?.message||e));
-const run=async p=>{try{await p}catch(e){err(e)}};
+const run=async p=>{try{await p;return true}catch(e){err(e);return false}};
 /* ore previste in un giorno tolte le ore di permesso approvate */
 /* ore in formato leggibile: 8,33 → «8 h 20 min» (corto: «8h20») */
 const fHM=(h,c)=>{const m=Math.round((+h||0)*60),a=Math.floor(m/60),b=m%60;return c?a+'h'+(b?pad(b):''):a+' h'+(b?' '+b+' min':'')};
