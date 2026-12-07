@@ -17,17 +17,18 @@ let offT=0;const OFF=()=>!navigator.onLine||offT>Date.now(),AK='sb-'+new URL(CFG
 const stored=()=>{try{const x=JSON.parse(localStorage.getItem(AK)||'null');return x&&x.user&&x.refresh_token?x:null}catch(_){return null}};
 {const gs=sb.auth.getSession.bind(sb.auth);sb.auth.getSession=()=>{const st=stored();if(!st)return gs();if(OFF())return Promise.resolve({data:{session:st},error:null});
  return Promise.race([gs(),new Promise(r=>setTimeout(()=>{offT=Date.now()+15000;r({data:{session:st},error:null})},6000))])}}
-const ck=r=>{if(r.error){if(isNet(r.error)){offT=Date.now()+15000;throw Object.assign(new Error(OFFMSG),{net:true})}throw new Error(r.error.message)}return r.data},w=async p=>{const r=ck(await p);subs.forEach(f=>f());return r};
+const ck=r=>{if(r.error){if(isNet(r.error)){offT=Date.now()+15000;throw Object.assign(new Error(OFFMSG),{net:true})}throw new Error(r.error.message)}return r.data},w0=async(p,c)=>{const r=ck(await p);subs.forEach(f=>(!c||f.c===c)&&f());return r},W=c=>p=>w0(p,c);
 const MAPS={staff:{t:'profiles',m:{email:'email',name:'name',role:'role',calEmail:'cal_email',calSync:'cal_sync',canPunch:'can_punch',canEditPast:'can_edit_past',canRequest:'can_request',hr:'hr',active:'active',joined:'joined',created:'created_at'}},
  notifs:{t:'notifications',m:{kind:'kind',ref:'ref',uid:'from_user',to:'to_user',msg:'message',read:'read',created:'created_at'}}};
 const toDoc=(r,m)=>{const d={};for(const k in m){const v=r[m[k]];if(v!=null)d[k]=k==='created'?+new Date(v):v}return d};
 const toRow=(d,m)=>{const r={};for(const k in d)if(m[k]&&k!=='created')r[m[k]]=d[k];return r};
 const one=async(c,id)=>ck(await sb.from('docs').select('data').eq('coll',c).eq('id',id).maybeSingle());
-const dr0=(c,id)=>({id,get:async()=>sd(id,(await one(c,id))?.data),
+/* dopo una scrittura si ricarica solo la raccolta toccata (non tutte) */
+const dr0=(c,id,w=W(c))=>({id,get:async()=>sd(id,(await one(c,id))?.data),
  set:async v=>{const r=await one(c,id);return w(r?sb.from('docs').update({data:v}).eq('coll',c).eq('id',id):sb.from('docs').insert({coll:c,id,data:v}))},
  update:async v=>{const r=await one(c,id);if(!r)throw new Error('Documento inesistente');return w(sb.from('docs').update({data:{...r.data,...v}}).eq('coll',c).eq('id',id))},
  delete:async()=>w(sb.from('docs').delete().eq('coll',c).eq('id',id))});
-const tdr0=(c,id)=>{const{t,m}=MAPS[c];return{id,get:async()=>{const r=ck(await sb.from(t).select('*').eq('id',id).maybeSingle());return sd(id,r?toDoc(r,m):undefined)},
+const tdr0=(c,id,w=W(c))=>{const{t,m}=MAPS[c];return{id,get:async()=>{const r=ck(await sb.from(t).select('*').eq('id',id).maybeSingle());return sd(id,r?toDoc(r,m):undefined)},
  set:async v=>{const r=ck(await sb.from(t).select('id').eq('id',id).maybeSingle());if(!r)throw new Error('Profilo non trovato: chiedi un invito al tuo amministratore.');const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  update:async v=>{const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  delete:async()=>w(sb.from(t).delete().eq('id',id))}};
@@ -64,9 +65,17 @@ const db={doc:p=>{const[c,id]=p.split('/');return MAPS[c]?tdr(c,id):dr(c,id)},co
  onSnapshot:(f,e)=>{const run=async()=>{try{let ds,live=true;try{ds=T?ck(await sb.from(T.t).select('*')).map(r=>sd(r.id,toDoc(r,T.m))):ck(await sb.from('docs').select('id,data').eq('coll',c)).map(x=>sd(x.id,x.data))}catch(x){if(!x.net)throw x;live=false;ds=fromCopy(c)}const have=new Set(ds.map(x=>x.id));
    if(c==='staff')try{ck(await sb.rpc('team_list')).forEach(r=>{if(!have.has(r.id))ds.push(sd(r.id,{name:r.name,role:'user',active:r.active,joined:true,dir:true}))})}catch(_){}
    if(c==='groups')try{ck(await sb.rpc('team_groups')).forEach(r=>{if(!have.has(r.id))ds.push(sd(r.id,r.data))})}catch(_){}
-   if(live){copia[c]=Object.fromEntries(ds.map(d=>[d.id,d.data()]));ls(KC,copia)}f({docs:overlay(c,ds)})}catch(x){e&&e(x)}};subs.push(run);run();
-  sb.channel('rt-'+c+rid()).on('postgres_changes',T?{event:'*',schema:'public',table:T.t}:{event:'*',schema:'public',table:'docs',filter:'coll=eq.'+c},run).subscribe();return()=>{}}}}};
-setInterval(()=>{if(Q().length)flush();subs.forEach(f=>f())},30000);
+   last=new Map(ds.map(d=>[d.id,d.data()]));if(live){copia[c]=Object.fromEntries(last);ls(KC,copia)}f({docs:overlay(c,ds)})}catch(x){e&&e(x)}};let last=null;run.c=c;subs.push(run);run();
+  /* MENO DATI: una modifica arrivata in tempo reale aggiorna solo quel documento, senza riscaricare tutta la raccolta */
+  const live1=p=>{if(T||!last)return run();const n=p&&p.new,o=p&&p.old;
+   if(p.eventType==='DELETE'){if(!o||o.id==null)return run();if(o.coll&&o.coll!==c)return;last.delete(o.id)}else if(n&&n.coll===c&&n.data)last.set(n.id,n.data);else return run();
+   copia[c]=Object.fromEntries(last);ls(KC,copia);f({docs:overlay(c,[...last].map(([i,v])=>sd(i,v)))})};
+  sb.channel('rt-'+c+rid()).on('postgres_changes',T?{event:'*',schema:'public',table:T.t}:{event:'*',schema:'public',table:'docs',filter:'coll=eq.'+c},live1).subscribe();return()=>{}}}}};
+/* MENO DATI: le modifiche arrivano in tempo reale; il ricaricamento completo di controllo si fa ogni 2 minuti e solo con l'app in primo piano,
+   più uno quando si torna sull'app dopo almeno 30 secondi */
+let full=Date.now();const refresh=()=>{full=Date.now();subs.forEach(f=>f())};
+setInterval(()=>{if(Q().length)flush();if(!document.hidden&&Date.now()-full>=115000)refresh()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-full>=30000)refresh()});
 const ov=h=>{const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px';m.innerHTML='<div class="card" style="width:100%;max-width:380px">'+h+'</div>';document.body.append(m);return m};
 const setPw=()=>new Promise(res=>{const m=ov('<h2>🔑 Imposta la tua password</h2><label class="f"><span>Nuova password (almeno 6 caratteri)</span><input id="p1" type="password"></label><label class="f"><span>Ripeti la password</span><input id="p2" type="password"></label><p id="lm" class="mu"></p><button class="btn" id="go">Salva e continua</button>'),q=s=>m.querySelector(s),msg=t=>{q('#lm').textContent=t};
  q('#go').onclick=async()=>{const a=q('#p1').value;if(a.length<6)return msg('Almeno 6 caratteri.');if(a!==q('#p2').value)return msg('Le password non coincidono.');const r=await sb.auth.updateUser({password:a});if(r.error)return msg(r.error.message);m.remove();history.replaceState(null,'',location.pathname);res()}});
