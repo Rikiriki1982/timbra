@@ -21,8 +21,29 @@ function outModal(def){if(!P('canPunch'))return toast('Non sei abilitato alla ti
  modal('Timbra uscita',E('div',{},fld('A che ora sei uscito/a?',o),E('div',{style:'margin-bottom:10px'},E('button',{class:'btn gh sm',onclick:()=>{o.value=hm(new Date())}},'Imposta l\'ora attuale')),fld('Pausa effettuata',p)),
  [cancel(),E('button',{class:'btn er',onclick:()=>{if(!o.value||mn(o.value)<=mn(d.in))return toast('L\'uscita deve essere dopo l\'entrata ('+d.in+')');run(dref(uid,today()).update({out:o.value,pause:+p.value,...(o.value===def||o.value===hm(new Date())?{punch:'out'}:{})}));toast('Uscita registrata');close()}},'Salva uscita')])}
 const punchOut=()=>outModal(hm(new Date()));
-function editDay(u,dt){const d=S.days[u+'_'+dt]||{};const i=E('input',{type:'time',value:d.in||''}),o=E('input',{type:'time',value:d.out||''}),p=E('select',{},opts(PAUSES,String(d.pause??(sch(u,dt)||cf()).pause)));
- modal('Presenza '+dt+' · '+nm(u),E('div',{},fld('Entrata',i),fld('Uscita',o),fld('Pausa',p)),[cancel(),d.in?E('button',{class:'btn er',onclick:()=>{run(dref(u,dt).delete());close()}},'Elimina'):null,E('button',{class:'btn',onclick:()=>{if(!i.value)return toast('Inserisci l\'entrata');run(dref(u,dt).set({uid:u,date:dt,in:i.value,out:o.value,pause:+p.value}));close()}},'Salva')])}
+function editDay(u,dt){const d=S.days[u+'_'+dt]||{},sc=sch(u,dt)||cf(),cr=isA()||P('canRequest'),hh=x=>pad(Math.floor(x/60))+':'+pad(x%60);
+ // cosa registrare nel giorno: presenza (entrata/uscita/pausa), non lavorato, oppure ferie / malattia / permesso (diventano richieste come quelle del menu Richieste)
+ const st=E('select',{},opts([['work','Presenza (entrata e uscita)'],['off','Non lavorato'],...(cr?[['ferie','Ferie'],['permesso','Permesso']]:[]),['malattia','Malattia']],d.off?'off':'work'));
+ const i=E('input',{type:'time',value:d.in||''}),o=E('input',{type:'time',value:d.out||''}),p=E('select',{},opts(PAUSES,String(d.pause??sc.pause)));
+ const b=E('input',{type:'date',value:dt}),pk=E('select',{},opts(PT.filter(x=>ptOn(x[0])).map(x=>[x[0],x[1]]),'rol')),du=E('select',{},opts([['ore','A ore (dalle… alle…)'],['giorno','Giornata intera']],'ore')),
+  hi=E('input',{type:'time',value:hh(Math.max(0,mn(sc.out)-120))}),ho=E('input',{type:'time',value:sc.out}),n=E('textarea',{rows:2,placeholder:'Note (facoltativo)'}),inf=E('p',{class:'mu'});
+ const w=E('div',{},fld('Entrata',i),fld('Uscita',o),fld('Pausa',p)),hb=E('div',{class:'row'},fld('Dalle',hi),fld('Alle',ho)),pb=E('div',{},fld('Tipo di permesso',pk),fld('Durata',du),hb),rg=E('div',{},fld('Fino al giorno',b)),nb=E('div',{},fld('Note',n));
+ const intero=()=>st.value==='off'||st.value==='ferie'||st.value==='malattia'||(st.value==='permesso'&&du.value==='giorno');
+ const vis=()=>{const v=st.value,q=v==='ferie'||v==='malattia'||v==='permesso';w.style.display=v==='work'||(v==='permesso'&&du.value==='ore')?'':'none';pb.style.display=v==='permesso'?'':'none';hb.style.display=du.value==='ore'?'':'none';rg.style.display=q?'':'none';nb.style.display=q?'':'none';
+  inf.textContent=v==='permesso'&&du.value==='ore'?'Se ha lavorato il resto della giornata, lascia anche entrata e uscita.':intero()&&d.in?'La timbratura di questo giorno ('+d.in+(d.out?' → '+d.out:'')+') verrà eliminata.':''};
+ [st,du].forEach(x=>x.addEventListener('change',vis));vis();
+ const save=async()=>{const v=st.value;
+  if(v==='work'||(v==='permesso'&&du.value==='ore'&&i.value)){if(!i.value)return toast('Inserisci l\'entrata');if(o.value&&mn(o.value)<=mn(i.value))return toast('L\'uscita deve essere dopo l\'entrata')}
+  if(v==='permesso'&&du.value==='ore'&&(!hi.value||!ho.value||mn(ho.value)<=mn(hi.value)))return toast('Orario del permesso non valido: «Alle» deve essere dopo «Dalle»');
+  if((v==='ferie'||v==='malattia'||v==='permesso')&&b.value<dt)return toast('«Fino al giorno» non può essere prima del '+dt);
+  close();
+  try{if(v==='work')return await dref(u,dt).set({uid:u,date:dt,in:i.value,out:o.value,pause:+p.value});
+   if(v==='off')return await dref(u,dt).set({uid:u,date:dt,off:true});
+   const x={uid:u,type:v,from:dt,to:b.value||dt};if(v==='permesso'){x.kind=pk.value;if(du.value==='giorno')x.full=true;else{x.hin=hi.value;x.hout=ho.value;x.hours=Math.max(0,mn(ho.value)-mn(hi.value))/60}}
+   const ok=v==='malattia'||role==='super'||u!==uid;await db.collection('reqs').add({...x,note:n.value,status:ok?'approved':'pending',by:uid,created:Date.now()});
+   if(intero()){if(d.in||d.off)await dref(u,dt).delete()}else if(i.value)await dref(u,dt).set({uid:u,date:dt,in:i.value,out:o.value,pause:+p.value});
+   toast(ok?'Salvato: '+TL[v]:'Richiesta inviata: attende l\'approvazione')}catch(e){err(e)}};
+ modal('Presenza '+dt+' · '+nm(u),E('div',{},fld('Cosa registrare',st),w,pb,rg,nb,inf),[cancel(),d.in||d.off?E('button',{class:'btn er',onclick:()=>{run(dref(u,dt).delete());close()}},'Elimina'):null,E('button',{class:'btn',onclick:save},'Salva')])}
 function reqModal(q){const u=E('select',{},opts(Object.entries(S.staff).map(([k])=>[k,nm(k)]),q?.uid||uid)),t=E('select',{},opts(P('canRequest')?[['malattia','Malattia (registrazione immediata)'],['ferie','Ferie'],['permesso','Permesso']]:[['malattia','Malattia (registrazione immediata)']],P('canRequest')?q?.type||'ferie':'malattia'));
  const a=E('input',{type:'date',value:q?.from||today()}),b=E('input',{type:'date',value:q?.to||today()}),n=E('textarea',{rows:2},q?.note||''),inf=E('p',{class:'mu'});
  const sc0=sch(q?.uid||uid,q?.from||today())||cf(),hh=x=>pad(Math.floor(x/60))+':'+pad(x%60),dO=q?.hours&&!q.hin?hh(Math.max(0,mn(sc0.out)-Math.round(q.hours*60))):hh(Math.max(0,mn(sc0.out)-120));
