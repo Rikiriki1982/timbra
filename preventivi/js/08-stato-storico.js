@@ -64,6 +64,8 @@ function ticketDesc(a){
 function ticketMat(a){
   if(a.tipo==="conn")return[];
   return(a.righe||[]).filter(r=>r.cat!=="man"&&n(r.qta)>0&&lbl(r)!=="Voce").map(r=>{const o={d:lbl(r),q:(num.format(n(r.qta))+" "+(r.um&&r.um!=="pz"?r.um:"")).trim()};if(r.codice)o.c=r.codice;return o})}
+/* indirizzo dell'intervento: la sede esecutiva / cantiere se c'è, altrimenti la sede legale con CAP e provincia */
+function ticketAddr(c){c=c||{};return String(c.esecutiva||"").trim()||cliSede(c)}
 async function ticketModal(a){
   if(!REMOTE)return toast("I ticket si creano solo con l'accesso all'app");
   let T;try{T=await loadTeam()}catch(e){return toast("Non riesco a leggere il team: "+(e.message||e))}
@@ -74,6 +76,7 @@ async function ticketModal(a){
    <div class="grid">
     <label class="f full">Titolo<input id="tkT" value="${esc(title)}"></label>
     <label class="f full">Descrizione<textarea id="tkD" rows="8">${esc(ticketDesc(a))}</textarea></label>
+    <label class="f full">📍 Indirizzo dell'intervento (si apre in Maps dal ticket)<input id="tkAddr" value="${esc(ticketAddr(c))}" placeholder="Es. Via Roma 1, Pavia"></label>
     <label class="f">Data intervento<input id="tkDue" type="date"></label>
     <label class="f">Ora<input id="tkTime" type="time"></label>
     <label class="f">Durata<select id="tkDur">${opt(30,"30 minuti")}${opt(60,"1 ora",1)}${opt(90,"1 ora e 30")}${opt(120,"2 ore")}${opt(180,"3 ore")}${opt(240,"4 ore")}</select></label>
@@ -89,7 +92,7 @@ async function ticketModal(a){
     const t=$("#tkT").value.trim();if(!t)return toast("Inserisci un titolo");
     const au=$$(".modal [data-u]").filter(x=>x.checked).map(x=>x.dataset.u),ag=$$(".modal [data-g]").filter(x=>x.checked).map(x=>x.dataset.g);
     const set=new Set(au);ag.forEach(id=>{const g=T.groups.find(x=>x.id===id);(g&&g.members||[]).forEach(m=>{if(T.users.some(u=>u.id===m))set.add(m)})});
-    const data={title:t,desc:$("#tkD").value,due:$("#tkDue").value,status:"Fare",photo:"",time:$("#tkTime").value,dur:+$("#tkDur").value,rem:60,prio:$("#tkPr").value,doneAt:0,
+    const data={title:t,desc:$("#tkD").value,addr:$("#tkAddr").value.replace(/\s+/g," ").trim(),due:$("#tkDue").value,status:"Fare",photo:"",time:$("#tkTime").value,dur:+$("#tkDur").value,rem:60,prio:$("#tkPr").value,doneAt:0,
       assignUsers:au,groups:ag,gnames:ag.map(id=>(T.groups.find(x=>x.id===id)||{}).name).filter(Boolean),assignees:[...set],
       uid:store.uid,created:Date.now(),preventivo:{id:a.id,numero:a.numero},cliente:{nome:c.nome||"",email:c.email||""},matPrev:ticketMat(a)};
     const id=(crypto.randomUUID&&crypto.randomUUID())||uid()+uid(),b=$("#tkOk");b.disabled=true;b.textContent="Creo…";
