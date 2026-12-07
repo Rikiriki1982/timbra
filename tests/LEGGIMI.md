@@ -16,6 +16,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - tolleranza su entrata e uscita (es. orario 8:00, tolleranza 10 minuti: chi timbra 8:10 conta 8:00)
 - promemoria di timbratura nell'app: entrata 5 minuti prima dell'orario, uscita 5 minuti dopo (anche le notifiche sul telefono, provate nel database)
 - creazione di un ticket e chiusura; storico modifiche del ticket (chi, quando, cosa)
+- due persone che modificano lo stesso ticket: si salvano solo i campi cambiati; se cambiano lo stesso campo l'app chiede prima di sovrascrivere
 - senza internet: timbratura e ticket restano sul telefono (📴), l'app si riapre con i dati salvati, al ritorno della rete partono da soli; se il server ne rifiuta uno compare un avviso
 - l'ordine dei file divisi in `js/` e `preventivi/js/` (`controlla-ordine.js`)
 - preventivi: accesso solo per Proprietario/Admin, totali, PDF, archivio online, riapertura dal PDF,
