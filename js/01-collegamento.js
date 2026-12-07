@@ -5,29 +5,68 @@ const CFG=window.PTP_CFG||{},H0=location.hash,NEEDPW=/type=(invite|recovery)/.te
 const CFGOK=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(CFG.url||'').trim())&&String(CFG.key||'').length>20;
 if(typeof claude==='undefined'&&(!CFGOK||!window.supabase))window.claude={use:async()=>{throw new Error(!CFGOK?'configurazione mancante o non valida in config.js (Project URL e chiave anon). Dopo aver salvato il file, ricarica la pagina con Ctrl+F5.':'libreria Supabase non caricata, controlla la connessione e riprova.')}};
 if(typeof claude==='undefined'&&CFGOK&&window.supabase){(()=>{
-const sb=supabase.createClient(CFG.url,CFG.key),rid=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2),sd=(id,v)=>({id,exists:v!=null,data:()=>v}),subs=[];
-const ck=r=>{if(r.error)throw new Error(r.error.message);return r.data},w=async p=>{const r=ck(await p);subs.forEach(f=>f());return r};
+/* le richieste al database si fermano dopo 20 secondi: con rete debole l'app non resta appesa */
+const tf=(u,o={})=>String(u).includes('/rest/v1/')&&!o.signal&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?fetch(u,{...o,signal:AbortSignal.timeout(20000)}):fetch(u,o);
+const sb=supabase.createClient(CFG.url,CFG.key,{global:{fetch:tf}}),rid=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2),sd=(id,v)=>({id,exists:v!=null,data:()=>v}),subs=[];
+/* SENZA INTERNET: timbrature, ticket e richieste si salvano sul telefono (coda) e partono da sole al ritorno della rete.
+   L'ultima copia dei dati resta sul telefono, così l'app si apre e si consulta anche offline. */
+const NETRX=/failed to fetch|networkerror|load failed|network request failed|fetch failed|abort|timed? ?out|timeout/i,isNet=e=>!navigator.onLine||NETRX.test(String(e&&e.message||e));
+const OFFMSG='Sei senza internet: questa operazione ha bisogno della rete. Riprova quando torna la connessione.';
+/* dopo un errore di rete l'app resta «offline» per 15 secondi: l'accesso non prova a rinnovarsi a ogni richiesta (lo farebbe per 30 secondi) */
+let offT=0;const OFF=()=>!navigator.onLine||offT>Date.now(),AK='sb-'+new URL(CFG.url).hostname.split('.')[0]+'-auth-token';
+const stored=()=>{try{const x=JSON.parse(localStorage.getItem(AK)||'null');return x&&x.user&&x.refresh_token?x:null}catch(_){return null}};
+{const gs=sb.auth.getSession.bind(sb.auth);sb.auth.getSession=()=>{const st=stored();if(!st)return gs();if(OFF())return Promise.resolve({data:{session:st},error:null});
+ return Promise.race([gs(),new Promise(r=>setTimeout(()=>{offT=Date.now()+15000;r({data:{session:st},error:null})},6000))])}}
+const ck=r=>{if(r.error){if(isNet(r.error)){offT=Date.now()+15000;throw Object.assign(new Error(OFFMSG),{net:true})}throw new Error(r.error.message)}return r.data},w=async p=>{const r=ck(await p);subs.forEach(f=>f());return r};
 const MAPS={staff:{t:'profiles',m:{email:'email',name:'name',role:'role',calEmail:'cal_email',calSync:'cal_sync',canPunch:'can_punch',canEditPast:'can_edit_past',canRequest:'can_request',hr:'hr',active:'active',joined:'joined',created:'created_at'}},
  notifs:{t:'notifications',m:{kind:'kind',ref:'ref',uid:'from_user',to:'to_user',msg:'message',read:'read',created:'created_at'}}};
 const toDoc=(r,m)=>{const d={};for(const k in m){const v=r[m[k]];if(v!=null)d[k]=k==='created'?+new Date(v):v}return d};
 const toRow=(d,m)=>{const r={};for(const k in d)if(m[k]&&k!=='created')r[m[k]]=d[k];return r};
 const one=async(c,id)=>ck(await sb.from('docs').select('data').eq('coll',c).eq('id',id).maybeSingle());
-const dr=(c,id)=>({id,get:async()=>sd(id,(await one(c,id))?.data),
+const dr0=(c,id)=>({id,get:async()=>sd(id,(await one(c,id))?.data),
  set:async v=>{const r=await one(c,id);return w(r?sb.from('docs').update({data:v}).eq('coll',c).eq('id',id):sb.from('docs').insert({coll:c,id,data:v}))},
  update:async v=>{const r=await one(c,id);if(!r)throw new Error('Documento inesistente');return w(sb.from('docs').update({data:{...r.data,...v}}).eq('coll',c).eq('id',id))},
  delete:async()=>w(sb.from('docs').delete().eq('coll',c).eq('id',id))});
-const tdr=(c,id)=>{const{t,m}=MAPS[c];return{id,get:async()=>{const r=ck(await sb.from(t).select('*').eq('id',id).maybeSingle());return sd(id,r?toDoc(r,m):undefined)},
+const tdr0=(c,id)=>{const{t,m}=MAPS[c];return{id,get:async()=>{const r=ck(await sb.from(t).select('*').eq('id',id).maybeSingle());return sd(id,r?toDoc(r,m):undefined)},
  set:async v=>{const r=ck(await sb.from(t).select('id').eq('id',id).maybeSingle());if(!r)throw new Error('Profilo non trovato: chiedi un invito al tuo amministratore.');const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  update:async v=>{const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  delete:async()=>w(sb.from(t).delete().eq('id',id))}};
+const DIT=window.PTP_DITTA||'x',KC='ptp_copia_'+DIT,KQ='ptp_coda_'+DIT,KE='ptp_coda_errori_'+DIT,QC=['days','tix','reqs'];
+const lg=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}},ls=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+const copia=lg(KC)||{},Q=()=>lg(KQ)||[],setQ=x=>{ls(KQ,x.length?x:null);bar()};
+const fromCopy=c=>Object.entries(copia[c]||{}).map(([i,v])=>sd(i,v));
+/* applica ai dati le operazioni ancora in coda, così si vedono subito anche offline */
+const overlay=(c,ds)=>{const x=Q().filter(o=>o.c===c);if(!x.length)return ds;const m=new Map(ds.map(d=>[d.id,d.data()]));
+ for(const o of x){if(o.op==='delete')m.delete(o.id);else if(o.op==='set')m.set(o.id,o.v);else m.set(o.id,{...(m.get(o.id)||{}),...o.v})}return[...m].map(([i,v])=>sd(i,v))};
+/* timbratura offline: l'orario è quello del telefono (il server non c'è), segnato in off così l'Admin lo vede (📴) */
+const offV=(c,v)=>{v={...v};if(c==='days'&&v.punch){const k=v.punch;delete v.punch;v.off={...(v.off||{}),[k]:v[k]}}return v};
+const toastLater=m=>setTimeout(()=>{try{toast(m)}catch(_){}},0);
+const enqueue=(c,id,op,v)=>{const x=Q();x.push({c,id,op,v:v&&offV(c,v),t:Date.now()});setQ(x);subs.forEach(f=>f());toastLater('📴 Senza internet: salvato sul telefono. Si invia da solo appena torna la rete.')};
+let fl=null;const flush=()=>fl||(fl=(async()=>{let n=0,bad=0;try{for(let x=Q();x.length;x=Q()){const o=x[0];try{await dr0(o.c,o.id)[o.op](o.v)}catch(e){if(e.net||isNet(e))break;bad++;ls(KE,[...(lg(KE)||[]),{...o,err:e.message}])}
+  setQ(Q().slice(1));n++}}finally{fl=null}if(n){subs.forEach(f=>f());toastLater(bad?'⚠️ Tornata la rete: '+bad+' operazioni non accettate (vedi avviso in basso)':'✅ Tornata la rete: dati inviati')}})());
+const guard=(c,id,o)=>{const go=op=>async v=>{if(v&&v.clk_do){if(!navigator.onLine)throw new Error('Il cronometro funziona solo con internet: l\'orario lo scrive il server. Riprova quando torna la rete.');return o[op](v)}
+  if(QC.includes(c)&&Q().length){await flush();if(Q().length)return enqueue(c,id,op,v)}
+  try{return await o[op](v)}catch(e){if(QC.includes(c)&&(e.net||isNet(e)))return enqueue(c,id,op,v);throw e}};
+ return{id,get:async()=>{try{return await o.get()}catch(e){if(!e.net)throw e;const d=overlay(c,fromCopy(c)).find(x=>x.id===id);return sd(id,d?d.data():undefined)}},set:go('set'),update:go('update'),delete:go('delete')}};
+const dr=(c,id)=>guard(c,id,dr0(c,id)),tdr=(c,id)=>guard(c,id,tdr0(c,id));
+/* striscia in basso: operazioni in attesa e operazioni rifiutate dal server */
+function bar(){if(!document.body)return;let b=document.getElementById('offbar');const n=Q().length,er=lg(KE)||[];
+ if(!n&&!er.length){b&&b.remove();return}if(!b){b=document.createElement('div');b.id='offbar';b.style.cssText='position:sticky;top:0;z-index:40;padding:10px 14px;font:600 14px system-ui;color:#fff;cursor:pointer;text-align:center';const h=document.querySelector('header');h?h.after(b):document.body.prepend(b)}
+ b.style.background=er.length?'#b91c1c':'#92400e';b.textContent=er.length?'⚠️ '+er.length+(er.length>1?' operazioni fatte':' operazione fatta')+' senza internet non accettata dal server: tocca qui':'📴 Senza internet: '+n+(n>1?' operazioni':' operazione')+' in attesa, partono da sole quando torna la rete';
+ b.onclick=()=>{if(!er.length)return flush();const nm=o=>o.c==='days'?'Timbratura del '+(o.v&&o.v.date||o.id.split('_').pop())+(o.v&&o.v.in?' (entrata '+o.v.in+(o.v.out?', uscita '+o.v.out:'')+')':o.v&&o.v.out?' (uscita '+o.v.out+')':''):o.c==='tix'?'Ticket'+(o.v&&o.v.title?' «'+o.v.title+'»':''):'Richiesta';
+  const m=ov('<h2>⚠️ Non inviate</h2><p class="mu">Queste operazioni sono state fatte senza internet ma il server non le ha accettate (per esempio una timbratura arrivata dopo mezzanotte). Segnalale all\'amministratore, che può inserirle a mano.</p><ul id="el"></ul><button class="btn" id="ok">Ho capito</button>');
+  er.forEach(o=>{const li=document.createElement('li');li.textContent=nm(o)+' · fatta il '+new Date(o.t).toLocaleString('it-IT')+' · motivo: '+o.err;m.querySelector('#el').append(li)});
+  m.querySelector('#ok').onclick=()=>{ls(KE,null);m.remove();bar()}}}
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',bar):bar();
+addEventListener('online',()=>flush());
 const db={doc:p=>{const[c,id]=p.split('/');return MAPS[c]?tdr(c,id):dr(c,id)},collection:c=>{const T=MAPS[c];return{doc:id=>T?tdr(c,id):dr(c,id||rid()),
  add:async v=>{if(T)throw new Error('Operazione non consentita');const id=rid();await dr(c,id).set(v);return dr(c,id)},
- onSnapshot:(f,e)=>{const run=async()=>{try{const ds=T?ck(await sb.from(T.t).select('*')).map(r=>sd(r.id,toDoc(r,T.m))):ck(await sb.from('docs').select('id,data').eq('coll',c)).map(x=>sd(x.id,x.data)),have=new Set(ds.map(x=>x.id));
+ onSnapshot:(f,e)=>{const run=async()=>{try{let ds,live=true;try{ds=T?ck(await sb.from(T.t).select('*')).map(r=>sd(r.id,toDoc(r,T.m))):ck(await sb.from('docs').select('id,data').eq('coll',c)).map(x=>sd(x.id,x.data))}catch(x){if(!x.net)throw x;live=false;ds=fromCopy(c)}const have=new Set(ds.map(x=>x.id));
    if(c==='staff')try{ck(await sb.rpc('team_list')).forEach(r=>{if(!have.has(r.id))ds.push(sd(r.id,{name:r.name,role:'user',active:r.active,joined:true,dir:true}))})}catch(_){}
    if(c==='groups')try{ck(await sb.rpc('team_groups')).forEach(r=>{if(!have.has(r.id))ds.push(sd(r.id,r.data))})}catch(_){}
-   f({docs:ds})}catch(x){e&&e(x)}};subs.push(run);run();
+   if(live){copia[c]=Object.fromEntries(ds.map(d=>[d.id,d.data()]));ls(KC,copia)}f({docs:overlay(c,ds)})}catch(x){e&&e(x)}};subs.push(run);run();
   sb.channel('rt-'+c+rid()).on('postgres_changes',T?{event:'*',schema:'public',table:T.t}:{event:'*',schema:'public',table:'docs',filter:'coll=eq.'+c},run).subscribe();return()=>{}}}}};
-setInterval(()=>subs.forEach(f=>f()),30000);
+setInterval(()=>{if(Q().length)flush();subs.forEach(f=>f())},30000);
 const ov=h=>{const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px';m.innerHTML='<div class="card" style="width:100%;max-width:380px">'+h+'</div>';document.body.append(m);return m};
 const setPw=()=>new Promise(res=>{const m=ov('<h2>🔑 Imposta la tua password</h2><label class="f"><span>Nuova password (almeno 6 caratteri)</span><input id="p1" type="password"></label><label class="f"><span>Ripeti la password</span><input id="p2" type="password"></label><p id="lm" class="mu"></p><button class="btn" id="go">Salva e continua</button>'),q=s=>m.querySelector(s),msg=t=>{q('#lm').textContent=t};
  q('#go').onclick=async()=>{const a=q('#p1').value;if(a.length<6)return msg('Almeno 6 caratteri.');if(a!==q('#p2').value)return msg('Le password non coincidono.');const r=await sb.auth.updateUser({password:a});if(r.error)return msg(r.error.message);m.remove();history.replaceState(null,'',location.pathname);res()}});
@@ -35,8 +74,11 @@ const login=()=>new Promise(res=>{const m=ov('<h2>🔐 Accedi</h2><label class="
  const er=/error_description=([^&]+)/.exec(H0);if(er)msg(decodeURIComponent(er[1].replace(/\+/g,' '))+' Chiedi un nuovo link.');
  q('#li').onclick=async()=>{msg('…');const r=await sb.auth.signInWithPassword({email:q('#le').value.trim(),password:q('#lp').value});if(r.error)return msg(r.error.message);m.remove();res(r.data.session)};
  q('#lf').onclick=async()=>{const e=q('#le').value.trim();if(!e)return msg('Scrivi prima la tua email.');await sb.auth.resetPasswordForEmail(e,{redirectTo:PTP_LINK});msg('Se l\'email è registrata riceverai il link per reimpostare la password. In alternativa chiedi un link al tuo amministratore.')}});
-const user={me:async()=>{let s=(await sb.auth.getSession()).data.session;if(NEEDPW&&s)await setPw();if(!s)s=await login();const u=s.user;
- document.querySelector('header span').append(Object.assign(document.createElement('button'),{className:'badge',textContent:'Esci',style:'border:0;color:#fff;cursor:pointer',onclick:async()=>{await sb.auth.signOut();location.reload()}}));
+const user={me:async()=>{let s=(await sb.auth.getSession()).data.session;
+ /* senza internet il rinnovo dell'accesso non riesce: si usa l'accesso salvato sul telefono, si rinnova da solo al ritorno della rete */
+ if(!s)s=stored();
+ if(NEEDPW&&s)await setPw();if(!s)s=await login();setTimeout(flush,1500);const u=s.user;
+ document.querySelector('header span').append(Object.assign(document.createElement('button'),{className:'badge',textContent:'Esci',style:'border:0;color:#fff;cursor:pointer',onclick:async()=>{const n=Q().length;if(n&&!confirm('Ci sono '+n+' operazioni fatte senza internet non ancora inviate: se esci adesso si perdono. Uscire lo stesso?'))return;await sb.auth.signOut();ls(KQ,null);ls(KC,null);location.reload()}}));
  return{id:u.id,email:u.email,name:u.user_metadata?.name||''}},isOwner:async()=>false};
 const push={key:CFG.vapid||'',save:async s=>{const me=(await sb.auth.getSession()).data.session?.user;if(!me)return;const j=s.toJSON?s.toJSON():s;const{error}=await sb.from('push_subs').upsert({user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200)},{onConflict:'endpoint'});if(error)throw error},remove:async ep=>{await sb.from('push_subs').delete().eq('endpoint',ep)},test:async()=>{const{data,error}=await sb.rpc('push_test');if(error)throw error;return data}};
 const mimeOf=f=>{const t=(f.type||'').split(';')[0].toLowerCase();if(/^audio\//.test(t))return t;const n=(f.name||'').toLowerCase();return /\.(m4a|mp4|aac)$/.test(n)?'audio/mp4':/\.mp3$/.test(n)?'audio/mpeg':/\.wav$/.test(n)?'audio/wav':'audio/ogg'},extOf=m=>m.includes('mp4')?'m4a':m.includes('mpeg')?'mp3':m.includes('wav')?'wav':m.includes('webm')?'webm':'ogg';
