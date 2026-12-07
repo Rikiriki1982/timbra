@@ -10,7 +10,7 @@ const pad=n=>String(n).padStart(2,'0');
 const now=()=>{const d=new Date();return{hm:pad(d.getHours())+':'+pad(d.getMinutes()),day:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}};
 const keyCols=t=>t==='docs'?['coll','id']:t==='push_subs'?['endpoint']:['id'];
 const same=(a,b,cols)=>cols.every(c=>String(a[c])===String(b[c]));
-let seq=1;
+let seq=1;const RT=[];  // ascoltatori del tempo reale (channel().on)
 
 /* come il trigger days_stamp del database: "punch" fa scrivere l'orario al server */
 /* come il trigger tix_clock: clk_do = start / pause / stop aggiorna il cronometro di chi lo preme, con l'ora del "server" */
@@ -82,8 +82,11 @@ function query(table){
       ord.slice().reverse().forEach(([c,asc])=>out.sort((a,z)=>(a[c]>z[c]?1:a[c]<z[c]?-1:0)*(asc?1:-1)));
       if(rng)out=out.slice(rng[0],rng[1]+1);if(lim!=null)out=out.slice(0,lim);
     }
-    if(op!=='select')s.calls.push({table,op,n:out.length});
+    s.calls.push({table,op,n:out.length});
     save(s);
+    // tempo reale: avvisa chi ascolta, come fa Supabase dopo ogni modifica
+    if(op!=='select')out.forEach(r=>RT.forEach(l=>{if(l.f.table!==table)return;const m=/^coll=eq\.(.+)$/.exec(l.f.filter||'');if(m&&op!=='delete'&&r.coll!==m[1])return;
+      setTimeout(()=>l.cb(op==='delete'?{eventType:'DELETE',new:{},old:{coll:r.coll,id:r.id}}:{eventType:op==='update'?'UPDATE':'INSERT',new:r,old:{}}),0)}));
     if(one){if(out.length>1&&one==='single')return{data:null,error:{message:'more than one row'}};
       if(!out.length&&one==='single')return{data:null,error:{message:'no rows'}};return{data:out[0]||null,error:null}}
     return{data:op==='select'||payload?out:null,error:null,count:out.length};
@@ -96,7 +99,7 @@ function createClient(){
   return{
     from:query,
     rpc:async(name,args)=>{if(localStorage.getItem('__offline'))return{data:null,error:{message:'TypeError: Failed to fetch'}};const s=st();s.calls.push({rpc:name,args});save(s);const r=(s.rpc||{})[name];return{data:r===undefined?[]:r,error:null}},
-    channel:()=>{const c={on:()=>c,subscribe:()=>c,unsubscribe:()=>{}};return c},
+    channel:()=>{const c={on:(ev,f,cb)=>{RT.push({f,cb});return c},subscribe:()=>c,unsubscribe:()=>{}};return c},
     removeChannel:()=>{},
     auth:{
       getSession:async()=>({data:{session:st().session||null},error:null}),

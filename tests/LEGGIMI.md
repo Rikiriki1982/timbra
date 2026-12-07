@@ -17,6 +17,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - promemoria di timbratura nell'app: entrata 5 minuti prima dell'orario, uscita 5 minuti dopo (anche le notifiche sul telefono, provate nel database)
 - creazione di un ticket e chiusura; storico modifiche del ticket (chi, quando, cosa)
 - due persone che modificano lo stesso ticket: si salvano solo i campi cambiati; se cambiano lo stesso campo l'app chiede prima di sovrascrivere
+- meno dati scaricati: dopo una modifica si ricarica solo la raccolta toccata, le modifiche in tempo reale aggiornano solo quel documento, il controllo completo ogni 2 minuti solo con l'app in primo piano
 - senza internet: timbratura e ticket restano sul telefono (📴), l'app si riapre con i dati salvati, al ritorno della rete partono da soli; se il server ne rifiuta uno compare un avviso
 - l'ordine dei file divisi in `js/` e `preventivi/js/` (`controlla-ordine.js`)
 - preventivi: accesso solo per Proprietario/Admin, totali, PDF, archivio online, riapertura dal PDF,
