@@ -53,6 +53,21 @@ Premi **Prepara**. La pagina ti dà tre cose da copiare:
    (nome, logo, intestazione, orari). Quei dati vengono usati anche come punto di partenza dei preventivi.
 4. Dal Team il titolare invita Admin e dipendenti.
 
+## Ditta in prova: accendere e spegnere
+Per dare Timbra in prova segui gli stessi passi qui sopra (database sul conto Supabase **del cliente**, gratis).
+Nella pagina «Attiva una nuova ditta» puoi mettere **l'ultimo giorno di prova**: la riga per `config.js` lo contiene già.
+
+Per cambiare idea dopo, su GitHub apri `config.js` → matita ✏️ → nella riga della ditta, prima di `}`:
+- **Spegnere subito**: aggiungi `,spenta:true` → Commit changes.
+- **Riaccendere**: cancella `,spenta:true` (o la data `,scade:"…"`) → Commit changes.
+- **Allungare la prova**: cambia la data in `scade:"AAAA-MM-GG"` → Commit changes.
+
+Dopo 1–2 minuti chi apre l'app di quella ditta vede «Periodo di prova terminato» (anche i Preventivi).
+I dati restano nel database del cliente: se poi compra, basta riaccendere e riparte da dove era.
+
+Esempio di riga spenta:
+`  rossi:{url:"https://abcdefgh.supabase.co",vapid:"…",key:"…",spenta:true},`
+
 ## Aggiornamenti futuri
 Il codice dell'app si aggiorna per tutti insieme (un solo sito). Quando un aggiornamento richiede una
 modifica al database, l'SQL va eseguito **nel progetto di ogni cliente**, uno per uno.
