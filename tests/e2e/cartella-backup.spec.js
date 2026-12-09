@@ -20,3 +20,16 @@ test('il Proprietario salva il link e compare il pulsante «Cartella backup»',a
   expect(c).toMatchObject({name:'Prova',backupUrl:'https://drive.google.com/drive/folders/abc123'});
   expect(page.errors).toEqual([]);
 });
+
+test('le FAQ spiegano dove sono i backup e come ripristinare',async({page})=>{
+  await page.goto('/');
+  await page.locator('nav').getByRole('button',{name:'Team'}).click();
+  await page.getByRole('button',{name:'❓ FAQ'}).click();
+  const q=page.locator('.faq summary',{hasText:'Come ripristino Timbra se qualcosa si rompe?'});
+  await expect(q).toHaveCount(1);
+  await q.click();
+  await expect(page.locator('.faq details[open] p')).toContainText('RIPRISTINA.html');
+  await expect(page.locator('.faq summary',{hasText:'Dove sono i backup?'})).toHaveCount(1);
+  await expect(page.locator('.faq summary',{hasText:'L\'app non funziona: cosa faccio?'})).toHaveCount(1);
+  expect(page.errors).toEqual([]);
+});
