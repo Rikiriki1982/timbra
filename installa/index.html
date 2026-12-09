@@ -40,6 +40,9 @@ a{color:var(--ac)}
 <input id="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off">
 <label for="key">Chiave anon (public)</label>
 <input id="key" placeholder="eyJhbGciOi…" autocomplete="off">
+<label for="scade">Solo per una prova: ultimo giorno (facoltativo)</label>
+<input id="scade" type="date">
+<p class="mu">Se lo metti, dal giorno dopo l'app di questa ditta si spegne da sola e mostra «Periodo di prova terminato». Lascia vuoto per un cliente definitivo.</p>
 <p id="msg" class="err"></p>
 <button id="go">Prepara</button>
 </div>
@@ -92,7 +95,7 @@ $("go").onclick=async()=>{
   const secret=b64u(crypto.getRandomValues(new Uint8Array(24)));
   $("sql").value="-- Notifiche push di "+code+" (da eseguire una volta sola, dopo setup.sql)\n"+
     "insert into public.push_config(k, v) values\n  ('fn_url', "+q(url+"/functions/v1/send-push")+"),\n  ('vapid_public', "+q(pub)+"),\n  ('vapid_private', "+q(priv)+"),\n  ('secret', "+q(secret)+")\non conflict (k) do update set v = excluded.v;";
-  $("cfg").value="  "+code+":{url:"+JSON.stringify(url)+",vapid:"+JSON.stringify(pub)+",key:"+JSON.stringify(key)+"},";
+  $("cfg").value="  "+code+":{url:"+JSON.stringify(url)+",vapid:"+JSON.stringify(pub)+",key:"+JSON.stringify(key)+($("scade").value?",scade:"+JSON.stringify($("scade").value):"")+"},";
   const base=location.origin+location.pathname.replace(/installa\/(index\.html)?$/,"");
   $("link").value=base+"?ditta="+code;
   $("sqlLink").href="https://supabase.com/dashboard/project/"+ref+"/sql/new";
