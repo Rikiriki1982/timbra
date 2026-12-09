@@ -103,7 +103,7 @@ $("go").onclick=async()=>{
   const d="https://supabase.com/dashboard/project/"+ref;
   $("todo").innerHTML=[
     'Iscrizioni libere <b>spente</b>: <a target="_blank" rel="noopener" href="'+d+'/auth/providers">Authentication → Sign In / Providers</a> → togli «Allow new users to sign up».',
-    'Funzioni caricate (<a target="_blank" rel="noopener" href="'+d+'/functions">Edge Functions</a>): <b>invite-user</b> e <b>send-push</b> (con «Verify JWT» spento per send-push). Facoltative: transcribe, cerca-azienda.',
+    'Funzioni caricate (<a target="_blank" rel="noopener" href="'+d+'/functions">Edge Functions</a>): <b>invite-user</b> e <b>send-push</b> (con «Verify JWT» spento per send-push). Facoltative: transcribe, capisci-ticket, cerca-azienda.',
     'Primo account (diventa il Proprietario): <a target="_blank" rel="noopener" href="'+d+'/auth/users">Authentication → Users</a> → Add user → Create new user, con l\'email del titolare e «Auto Confirm» attivo.',
     'Il titolare apre il link personale, accede e compila «Benvenuto! Imposta la tua ditta».'
   ].map(x=>"<li>"+x+"</li>").join("");

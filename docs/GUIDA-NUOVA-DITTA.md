@@ -30,6 +30,7 @@ dalla cartella `supabase/functions/<nome>/` del repository:
 | `invite-user` | invitare i dipendenti | sì |
 | `send-push` | notifiche sul telefono. Dopo averla creata, nelle sue impostazioni **spegni "Verify JWT"** | sì |
 | `transcribe` | vocali trascritti nei ticket (serve una chiave Groq gratuita nei Secrets: `GROQ_API_KEY`) | no |
+| `capisci-ticket` | ticket dettato a voce: compila da solo i campi (stessa chiave Groq di `transcribe`) | no |
 | `cerca-azienda` | ricerca P.IVA nei preventivi (copia anche `lookup.ts`) | no |
 
 ## Passo 4 – Usa la pagina "Attiva una nuova ditta"
