@@ -249,4 +249,21 @@ do $$ declare d jsonb := (select data from public.docs where id = 't13'); begin
   assert (select count(*) from public.push_due(timestamptz '2026-12-04 18:00 Europe/Rome') where tag = 'latet13') = 0, 'scaduto da più di un giorno: niente notifica (ci pensa l''app)';
 end $$;
 
+-- risorse usate (riquadro «📊 Risorse»): solo Proprietario e Admin, conta lo spazio dei vocali
+insert into storage.objects (bucket_id, name, metadata) values ('ticket-audio', 'a.webm', '{"size":1000}'), ('ticket-audio', 'b.webm', '{"size":500}');
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+do $$ begin
+  begin perform public.uso_risorse(); assert false, 'un dipendente non deve vedere le risorse';
+  exception when raise_exception then null; end;
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
+do $$ declare r jsonb := public.uso_risorse(); begin
+  assert (r->>'db')::bigint > 0, 'spazio database non letto';
+  assert (r->>'file')::bigint = 1500 and (r->>'vocali')::int = 2, 'spazio dei vocali sbagliato';
+  assert (r->>'utenti')::int = 3 and (r->>'mese')::int >= 1, 'conteggio utenti sbagliato';
+  assert jsonb_array_length(r->'tabelle') between 1 and 6, 'elenco tabelle mancante';
+end $$;
+reset role;
+
 select 'Tutte le prove del database sono passate' as esito;

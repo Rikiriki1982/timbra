@@ -56,3 +56,29 @@ function calModal(t){const tm=t.time||cf().in,st=t.due.replace(/-/g,'')+'T'+tm.r
  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Presenze Ticket Pro//IT','BEGIN:VEVENT','UID:'+(t.created||Date.now())+'-'+uid+'@presenze','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+st,'DTEND:'+en,'SUMMARY:'+esc(t.title),'DESCRIPTION:'+esc(t.desc),...(rem?['BEGIN:VALARM','TRIGGER:-PT'+rem+'M','ACTION:DISPLAY','DESCRIPTION:'+esc(t.title),'END:VALARM']:[]),'END:VEVENT','END:VCALENDAR'].join('\r\n');
  modal('📅 Aggiungi al calendario',E('div',{},E('p',{},t.title+' · '+t.due+' '+tm),E('p',{class:'mu'},'Il file .ics (Apple, Outlook, Google) include il promemoria'+(rem?' ('+(rem>=1440?'1 giorno':rem>=60?'1 ora':rem+' minuti')+' prima)':'')+'. Il link di Google Calendar non può impostare promemoria.')),
  [cancel(),E('a',{class:'btn gh',href:g,target:'_blank',rel:'noopener',style:'text-decoration:none',onclick:()=>setTimeout(close,150)},'Google Calendar'),E('button',{class:'btn',onclick:()=>{if(!dl)return toast('Download non disponibile');dl.save({filename:'ticket-'+t.due+'.ics',data:ics}).catch(()=>{});close()}},'File .ics')])}
+/* 📊 Risorse: quanto del piano gratuito Supabase è usato e quanto resta (limiti del piano Free, dicembre 2026).
+   Spazio database, file e utenti li legge la funzione uso_risorse; traffico e funzioni l'app non li può leggere. */
+const FREE={db:500*1024**2,file:1024**3,mau:50000};
+const fmtB=b=>b>=1024**3?(b/1024**3).toFixed(2).replace('.',',')+' GB':b>=1024**2?(b/1024**2).toFixed(1).replace('.',',')+' MB':Math.max(0,Math.round(b/1024))+' KB';
+const TABN={docs:'Dati dell\'app (timbrature, richieste, ticket, preventivi)',days_log:'Storico modifiche timbrature',tix_log:'Storico modifiche ticket',prev_log:'Storico preventivi',notifications:'Notifiche',profiles:'Utenti',push_subs:'Telefoni iscritti alle notifiche',push_log:'Promemoria inviati'};
+function usoBar(t,used,max,fmt,extra){const p=Math.min(100,used/max*100),col=p>=90?'#dc2626':p>=70?'#f59e0b':'#16a34a';
+ return E('div',{class:'uso',style:'margin:10px 0'},E('div',{class:'row sp'},E('b',{},t),E('span',{class:'mu'},(p<1&&used>0?'meno di 1':Math.round(p))+'% usato')),
+  E('div',{style:'height:10px;border-radius:5px;background:#e5e7eb;overflow:hidden;margin:4px 0'},E('div',{style:'height:100%;width:'+Math.max(p,used>0?1:0)+'%;background:'+col})),
+  E('div',{class:'mu'},'Usato '+fmt(used)+' su '+fmt(max)+' · rimangono '+fmt(Math.max(0,max-used))+(extra?' · '+extra:'')))}
+async function usoModal(){const box=E('div',{},E('p',{class:'mu'},'Lettura in corso…'));
+ const ref=(()=>{try{return new URL((window.PTP_CFG||{}).url).hostname.split('.')[0]}catch(_){return''}})(),dash='https://supabase.com/dashboard/org/_/usage'+(ref?'?projectRef='+ref:'');
+ modal('📊 Risorse usate e rimanenti',box,[E('button',{class:'btn',onclick:close},'Chiudi')]);
+ let r;try{if(!window.ptpUso)throw Object.assign(new Error('manca'),{manca:true});r=await window.ptpUso()}
+ catch(e){box.replaceChildren(E('p',{},e.manca?'Per vedere le risorse manca un aggiornamento del database: va eseguito una volta il file supabase/step14-risorse-usate.sql nell\'SQL Editor di Supabase.':'Non riesco a leggere le risorse: '+e.message));return}
+ const n=x=>Number(x)||0,num=x=>n(x).toLocaleString('it-IT');
+ box.replaceChildren(
+  E('p',{class:'mu'},'Piano gratuito Supabase di questa ditta. Dati letti adesso.'),
+  usoBar('🗄️ Spazio database',n(r.db),FREE.db,fmtB),
+  usoBar('🎙️ Spazio file (vocali dei ticket)',n(r.file),FREE.file,fmtB,num(r.vocali)+' vocali'),
+  usoBar('👥 Utenti attivi questo mese',n(r.mese),FREE.mau,num,num(r.attivi)+' account attivi su '+num(r.utenti)),
+  (r.tabelle||[]).length?E('details',{},E('summary',{},'Cosa occupa più spazio nel database'),E('table',{},(r.tabelle||[]).map(t=>E('tr',{},E('td',{},TABN[t.t]||t.t),E('td',{style:'text-align:right;white-space:nowrap'},fmtB(n(t.b))))))):null,
+  E('h3',{},'Non leggibili dall\'app'),
+  E('p',{class:'mu'},'Questi limiti valgono per mese ma Supabase non li fa leggere all\'app. Si vedono solo sul sito di Supabase, nella pagina Usage.'),
+  E('div',{},[['🌐 Traffico dati (download)','5 GB al mese + 5 GB dalla cache'],['⚡ Chiamate alle funzioni (notifiche, trascrizione vocali, inviti)','500.000 al mese'],['🔄 Collegamenti in tempo reale','200 contemporanei'],['💬 Messaggi in tempo reale','2 milioni al mese']].map(([a,b])=>E('div',{style:'padding:6px 0;border-bottom:1px solid #e5e7eb'},E('div',{},a),E('div',{class:'mu'},'Limite gratuito: '+b)))),
+  E('a',{class:'btn gh sm',href:dash,target:'_blank',rel:'noopener',style:'margin-top:8px'},'Apri l\'utilizzo su Supabase'),
+  E('p',{class:'mu',style:'margin-top:10px'},'Da sapere: un singolo file può pesare al massimo 50 MB (i vocali dell\'app al massimo 15 MB). Se nessuno usa l\'app per 7 giorni, Supabase mette in pausa il progetto (si riattiva dal sito di Supabase). Superati i limiti il piano gratuito non addebita nulla: Supabase avvisa e può limitare il servizio.'))}
