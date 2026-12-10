@@ -22,6 +22,8 @@ test('nuovo ticket salvato e visibile in elenco',async({page})=>{
   // segna come fatto
   await page.getByTitle('Segna come fatto').click();
   await page.locator('.md').getByRole('button',{name:'✓ Completa'}).click();
+  await expect(page.locator('.md')).toContainText('Non hai scritto le ore di lavoro');            // 0 ore: l'app chiede conferma
+  await page.locator('.md').getByRole('button',{name:'✓ Completa'}).click();
   await expect.poll(async()=>(await tix())[0].data.status).toBe('Fatto');
   expect(page.errors).toEqual([]);
 });

@@ -345,9 +345,11 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
  msg=E('p',{style:'color:#e00018;margin:0'}),
  start=(r.mat||[]).length?r.mat:(t.matPrev||[]).length?t.matPrev:[{}];
  start.forEach(addRow);
+ let zero0=false;
  const save=()=>{const h=+hh.value||0,m=+mm.value||0,min=h*60+m,link=ln.value.trim();
   if(h<0||m<0||m>59||h>999||!Number.isInteger(h)||!Number.isInteger(m)){msg.textContent='Controlla le ore di lavoro.';return}
   if(link&&!okLink(link)){msg.textContent='Il link della pagina OneNote deve iniziare con https://';return}
+  if(!min&&!zero0){zero0=true;msg.textContent='Non hai scritto le ore di lavoro. Se è giusto così (per esempio un sopralluogo veloce) premi di nuovo.';hh.focus();return}
   const mat=[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
    u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now()}};
   if(!done){u.status='Fatto';u.doneAt=Date.now()}
