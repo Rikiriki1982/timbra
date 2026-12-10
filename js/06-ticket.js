@@ -10,7 +10,7 @@ function tCls(t){if(t.status==='Fatto')return'done';if(!t.due)return'none';const
 const tSort=(a,b)=>((a.due||'9')+(a.time||'99:99')).localeCompare((b.due||'9')+(b.time||'99:99'))||PRK.indexOf(a.prio||'normale')-PRK.indexOf(b.prio||'normale')||(a.created||0)-(b.created||0);
 let tVis=[];
 function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id);const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),
-  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',t.cliente?.nome?'🏢 '+t.cliente.nome:'',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
+  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',t.cliente?.nome?'🏢 '+t.cliente.nome:'',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixDetail(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
@@ -23,7 +23,7 @@ const mapsUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURI
 function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),can=isA()||t.uid===uid,
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
  modal(t.title,E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
-   t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,
+   t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
    ln('Scadenza',t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
@@ -33,16 +33,16 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
     isLate(t)&&canMove(t)?E('button',{class:'btn gh sm',onclick:()=>lateModal([t])},'⏰ Ripianifica'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
     hist?.tix?E('button',{class:'btn gh sm',onclick:()=>tixHist(t)},'🕓 Storico modifiche'):null,
-    can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{})})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
+    can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
-const TXF={cliente:'Cliente',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
+const TXF={cliente:'Cliente',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
  TXS={Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'};
 function txv(k,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return'—';
  if(k==='status')return TXS[v]||v;if(k==='prio')return(PR[v]||[v])[0];if(k==='due')return fmtD(v);
  if(k==='dur')return v>=60?(Math.floor(v/60)+' h'+(v%60?' '+v%60+' min':'')):v+' min';if(k==='rem')return+v?(v>=1440?'1 giorno':v>=60?(v/60)+' ore':v+' min')+' prima':'nessuno';
  if(k==='assignees')return[].concat(v).map(nm).join(', ');if(k==='uid')return nm(v);if(k==='gnames')return[].concat(v).join(', ');
- if(k==='photo')return v==='[nuova foto]'?'nuova foto':'foto';if(k==='audio')return'vocale';if(k==='desc'){v=String(v);return v.length>80?v.slice(0,80)+'…':v}
+ if(k==='photo')return v==='[nuova foto]'?'nuova foto':'foto';if(k==='foto')return Array.isArray(v)?v.length+' foto':'—';if(k==='audio')return'vocale';if(k==='desc'){v=String(v);return v.length>80?v.slice(0,80)+'…':v}
  if(k==='clk')return clkTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
 function txLines(r){const c=r.changes||{};
  if(r.action==='update')return Object.keys(c).filter(k=>TXF[k]&&Array.isArray(c[k])).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k][0])+'  ⇒  '+txv(k,c[k][1])));
@@ -58,7 +58,7 @@ function tixBar(){const ts=Object.values(S.tix).filter(t=>S.tsel.has(t.id)),n=ts
   E('button',{class:'btn gh sm',onclick:()=>{const all=tVis.length&&tVis.every(i=>S.tsel.has(i));tVis.forEach(i=>all?S.tsel.delete(i):S.tsel.add(i));render()}},'Tutti/nessuno'),
   E('button',{class:'btn sm',disabled:!ok,onclick:()=>bulkModal(ts)},'✏️ Modifica'),
   E('button',{class:'btn ok sm',disabled:!ok,onclick:()=>{run(Promise.all(ts.map(t=>setSt(t,'Fatto'))));S.tsel=null;render();toast('Completati: spostati in Archivio 🗄')}},'✓ Fatti'),
-  E('button',{class:'btn er sm',disabled:!ok,onclick:()=>{const d=ts.filter(tEd);if(!d.length)return toast('Non puoi eliminare questi ticket');ask('Eliminare '+d.length+(d.length===1?' ticket?':' ticket?')+(d.length<n?' ('+(n-d.length)+' non tuoi restano)':''),()=>{run(Promise.all(d.map(t=>db.doc('tix/'+t.id).delete())));S.tsel=null;render()})}},'🗑'))}
+  E('button',{class:'btn er sm',disabled:!ok,onclick:()=>{const d=ts.filter(tEd);if(!d.length)return toast('Non puoi eliminare questi ticket');ask('Eliminare '+d.length+(d.length===1?' ticket?':' ticket?')+(d.length<n?' ('+(n-d.length)+' non tuoi restano)':''),()=>{run(Promise.all(d.map(t=>db.doc('tix/'+t.id).delete())));d.forEach(t=>{if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)});S.tsel=null;render()})}},'🗑'))}
 function bulkModal(ts){const bw={el:E('div',{class:'cw',style:'display:none'})},ed=ts.filter(tEd),ab=ed.length?asgBox(null):null,
   st=E('select',{},opts([['','— non cambiare —'],['Fare','Da fare'],['Attesa','In attesa'],['Fatto','Fatto']],'')),
   pr=E('select',{},opts([['','— non cambiare —'],...PRK.map(k=>[k,PR[k][0]])],'')),
@@ -166,7 +166,7 @@ function vRep(){const csvR=[],u=!isA()?uid:repIds().includes(S.sel||uid)?S.sel||
 function vTeam(){const gn=k=>Object.values(S.groups).filter(g=>(g.members||[]).includes(k)).map(g=>g.name),gl=Object.values(S.groups).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ids=Object.keys(S.staff).sort((a,b)=>nm(a).localeCompare(nm(b)));
  const canEd=(k,s)=>(role==='super'&&k!==uid)||(role==='admin'&&s.role==='user');
  const tg=(k,f,l,s,me)=>E('label',{class:'tgl'},E('input',{type:'checkbox',checked:s[f]!==false,disabled:!me&&!canEd(k,s),onchange:e=>run(db.doc('staff/'+k).update({[f]:e.target.checked}))}),l);
- return E('div',{},E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},'🏢 '+(cf().name||'Ditta non impostata')),role==='super'?E('button',{class:'btn gh sm',onclick:()=>setModal()},'⚙️ Impostazioni'):null),E('div',{class:'mu'},'Entrata '+cf().in+' · Uscita '+cf().out+' · Pausa '+cf().pause+' min · Straordinario da '+cf().ot+' min'),E('div',{class:'mu'},'⏱️ Tolleranza e arrotondamento: '+rndTxt()),isA()?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>rndModal()},'⏱️ Tolleranza e arrotondamento'),E('button',{class:'btn gh sm',onclick:()=>ptModal()},'📋 Tipi di permesso'),E('button',{class:'btn gh sm',onclick:()=>usoModal()},'📊 Risorse'),/^https:\/\//.test(S.settings.company?.backupUrl||'')?E('a',{class:'btn gh sm',href:S.settings.company.backupUrl,target:'_blank',rel:'noopener'},'📁 Cartella backup'):null):null),
+ return E('div',{},E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},'🏢 '+(cf().name||'Ditta non impostata')),role==='super'?E('button',{class:'btn gh sm',onclick:()=>setModal()},'⚙️ Impostazioni'):null),E('div',{class:'mu'},'Entrata '+cf().in+' · Uscita '+cf().out+' · Pausa '+cf().pause+' min · Straordinario da '+cf().ot+' min'),E('div',{class:'mu'},'⏱️ Tolleranza e arrotondamento: '+rndTxt()),isA()?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>rndModal()},'⏱️ Tolleranza e arrotondamento'),E('button',{class:'btn gh sm',onclick:()=>ptModal()},'📋 Tipi di permesso'),E('button',{class:'btn gh sm',onclick:()=>usoModal()},'📊 Risorse'),role==='super'?E('button',{class:'btn gh sm',onclick:()=>fotoSetup()},'📷 Foto su Drive'):null,/^https:\/\//.test(S.settings.company?.backupUrl||'')?E('a',{class:'btn gh sm',href:S.settings.company.backupUrl,target:'_blank',rel:'noopener'},'📁 Cartella backup'):null):null),
   E('div',{class:'row sp'},E('h2',{},'Team ('+ids.length+')'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:faqModal},'❓ FAQ'),inv?E('button',{class:'btn sm',onclick:()=>inviteModal()},'✉️ Invita'):null)),
   ...ids.map(k=>{const s=S.staff[k],st=s.active===false?['Disattivato','rejected']:s.joined===false?['Invitato','pending']:['Attivo','approved'];
    return E('div',{class:'card'},E('div',{class:'row sp'},E('div',{},E('b',{},nm(k)),E('div',{class:'mu'},(s.email||'')+(gn(k).length?' · 👥 '+gn(k).join(', '):''))),E('div',{class:'row'},E('span',{class:'tag '+st[1]},st[0]),
@@ -219,6 +219,7 @@ const FAQ=[
 ['Come vedo tutti gli interventi di un cliente?','Nel ticket scegli il cliente nel campo «🏢 Cliente» (Proprietario e Admin lo trovano già nell\'archivio dei preventivi, e l\'indirizzo si compila da solo). Poi, aprendo il ticket, premi «📂 Storico del cliente»: vedi tutti i suoi interventi con le ore di lavoro e, per Proprietario e Admin, i suoi preventivi.'],
 ['Come creo un ticket parlando?','Nella pagina Ticket premi «🎤 Detta», poi «Inizia a parlare» e racconta il lavoro come a un collega (cosa, cliente, dove, quando, a chi). Premi «Ho finito»: l\'app compila da sola i campi e in una sola schermata ti mostra tutti quelli che mancano. Detti tutto in una volta («🎤 Detta quello che manca») o lo scrivi, poi premi «💾 Salva». Se non ti servono premi «⏭ Salta tutte e salva». «✏️ Correggi» apre il modulo completo.'],
 ['Come apro la navigazione verso il cliente?','Nel ticket scrivi l\'indirizzo nel campo «📍 Indirizzo dell\'intervento» (se crei il ticket da un preventivo è già compilato con la sede esecutiva o la sede legale del cliente). Aprendo il ticket trovi il tasto «🧭 Naviga»: sul telefono apre Google Maps (o il browser) già pronto per la navigazione.'],
+['Come aggiungo le foto a un ticket?','Apri il ticket e tocca «📷 Aggiungi foto»: puoi scattare o scegliere più foto dalla galleria. L\'app le rimpicciolisce (circa 300 KB l\'una) e le salva nel Google Drive della ditta, cartella «Timbra foto», con una cartella per ogni ticket: non occupano spazio nel database. Senza internet restano sul telefono e partono da sole quando torna la rete. Tocca una miniatura per vederla grande, ✕ per eliminarla. Il collegamento a Google Drive lo fa una volta il Proprietario da Team → «📷 Foto su Drive».'],
 ['Come creo un ticket da WhatsApp?','Su Android, con l\'app installata: in WhatsApp tieni premuto un vocale, tocca ⋮ → Condividi (o Inoltra → Condividi) e scegli «Presenze». Si apre «Nuovo ticket» con il vocale allegato e già trascritto in testo: controlla, scegli urgenza e scadenza e salva. Per un messaggio scritto usa Condividi allo stesso modo, oppure copia e incolla il testo in un nuovo ticket. Da iPhone salva il vocale nei File e allegalo dal campo «Vocale» del ticket.'],
 ['Come creo un ticket da un messaggio di WhatsApp scritto?','Su Android (app installata): tieni premuto il messaggio, scegli Condividi (o ⋮ › Condividi) e seleziona Presenze & Ticket: si apre un nuovo ticket già compilato. Su iPhone, o se non vedi l\'app: copia il messaggio, apri «+ Nuovo» e premi «📋 Incolla messaggio copiato».'],
 ['Dove trovo i preventivi?','Proprietario e Admin vedono il tasto «📄 Preventivi» nella pagina Ticket. Si crea il preventivo con cliente, voci dal listino (con foto) e sconti, e si salva in PDF con intestazione e logo. Preventivi, clienti e listino sono salvati online e uguali su PC e telefono; gli utenti semplici non li vedono.'],
@@ -424,6 +425,114 @@ function lateModal(l){l=l||lateList();if(!l.length){close();return}l.forEach(t=>
     pick,
     E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},'✓ È fatto'),
      ed?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
-     ed?E('button',{class:'btn gh sm',onclick:()=>ask('Cancellare il ticket «'+t.title+'»?',()=>{lateGone.add(t.id+'@'+t.due);run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});toast('Ticket cancellato');again()},'Cancella')},'🗑 Cancella'):null))};
+     ed?E('button',{class:'btn gh sm',onclick:()=>ask('Cancellare il ticket «'+t.title+'»?',()=>{lateGone.add(t.id+'@'+t.due);run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t);toast('Ticket cancellato');again()},'Cancella')},'🗑 Cancella'):null))};
  modal('⏰ '+(l.length===1?'Ticket scaduto':l.length+' ticket scaduti'),E('div',{},E('p',{class:'mu',style:'margin:0'},(l.length===1?'Non è stato segnato come fatto':'Non sono stati segnati come fatti')+' entro la scadenza. Cosa vuoi fare?'),...l.map(card)),
   [E('button',{class:'btn gh',onclick:later},'Più tardi')])}
+
+/* FOTO DEI TICKET SU GOOGLE DRIVE (step16): le foto non occupano spazio su Supabase.
+   Il Proprietario collega una volta il Google Drive della ditta con un piccolo script di Google (Apps Script, gratuito):
+   link e chiave in settings/company (fotoUrl, fotoKey). Il telefono rimpicciolisce la foto (circa 300 KB), la mette in coda
+   sul telefono (IndexedDB) e la invia allo script, che la salva in «Timbra foto»/<ticket>. Nel ticket resta solo l'elenco foto:[{id,at,by}].
+   Senza internet la foto resta in coda e parte da sola al ritorno della rete. */
+const FOTO_RX=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+const fotoCfg=()=>{const c=S.settings.company||{};return FOTO_RX.test(c.fotoUrl||'')&&c.fotoKey?{u:c.fotoUrl,k:c.fotoKey}:null};
+async function gdrive(op,o,c){c=c||fotoCfg();if(!c)throw new Error('Google Drive non è collegato: lo collega il Proprietario da Team → «📷 Foto su Drive»');let r,j;
+ try{r=await fetch(c.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...o,k:c.k,op}),...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(90000)}:{})})}
+ catch(e){throw Object.assign(new Error('Google Drive non risponde (internet assente o lento)'),{net:true})}
+ try{j=await r.json()}catch(e){throw new Error('Google Drive ha risposto in modo strano: controlla che lo script sia pubblicato come «App web» con accesso «Chiunque»')}
+ if(!j||j.error)throw new Error(j&&j.error||'errore sconosciuto');return j}
+/* foto ridotta: lato lungo al massimo 1600 pixel, JPEG qualità 70% (si leggono targhette e scritte) */
+async function fotoPrep(f){const im=await createImageBitmap(f),s=Math.min(1,1600/Math.max(im.width,im.height)),c=E('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7).split(',')[1]}
+/* coda delle foto sul telefono */
+const FQ={p:null,open(){return this.p||(this.p=new Promise((ok,ko)=>{const r=indexedDB.open('ptp-foto-'+(window.PTP_DITTA||'x'),1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
+ async tx(m,f){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction('q',m),r=f(t.objectStore('q'));t.oncomplete=()=>ok(r.result);t.onerror=()=>ko(t.error)})},
+ add(x){return this.tx('readwrite',s=>s.put(x))},all(){return this.tx('readonly',s=>s.getAll())},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+const fotoBoxes=new Set(),fotoRefresh=()=>fotoBoxes.forEach(f=>f.isConnected?f.re():fotoBoxes.delete(f));
+let fotoRun=null;
+function fotoFlush(){if(!uid||!db||!fotoCfg())return Promise.resolve(0);return fotoRun||(fotoRun=(async()=>{let n=0;try{for(const it of (await FQ.all()).sort((a,b)=>a.at-b.at)){
+  const tk=(await db.doc('tix/'+it.t).get());if(!tk.exists){await FQ.del(it.id);continue}
+  const j=await gdrive('up',{t:it.t,tt:it.tt,n:it.n,b:it.b}),cur=(await db.doc('tix/'+it.t).get()).data()||{};
+  await db.doc('tix/'+it.t).update({foto:[...(Array.isArray(cur.foto)?cur.foto:[]),{id:j.id,at:it.at,by:it.by}]});await FQ.del(it.id);n++;fotoRefresh()}}
+ catch(e){if(!e.net)toast('📷 Foto non inviata: '+e.message)}finally{fotoRun=null}fotoRefresh();if(n)toast('📷 '+(n>1?n+' foto salvate':'Foto salvata')+' su Google Drive');return n})())}
+async function fotoAdd(t,files){files=[...(files||[])].filter(f=>f&&(/^image\//.test(f.type||'')||/\.(jpe?g|png|heic|webp)$/i.test(f.name||'')));if(!files.length)return;
+ let k=0;for(const f of files){try{const b=await fotoPrep(f),at=Date.now()+k;await FQ.add({id:(crypto.randomUUID?crypto.randomUUID():String(at)+Math.random()),t:t.id,tt:t.title||'',n:'foto-'+ymd(new Date(at))+'-'+pad(new Date(at).getHours())+pad(new Date(at).getMinutes())+'-'+(++k)+'.jpg',b,at,by:uid})}catch(e){toast('📷 Foto non leggibile: '+(e.message||e))}}
+ fotoRefresh();if(!navigator.onLine)toast('📴 Senza internet: le foto restano sul telefono e partono da sole quando torna la rete');return fotoFlush()}
+/* miniature: si scaricano da Google Drive solo quando si apre il ticket, e restano in memoria finché l'app è aperta */
+const fotoMem=new Map(),fotoGet=(id,op)=>{const k=op+id;if(!fotoMem.has(k))fotoMem.set(k,gdrive(op,{id}).then(j=>'data:'+(j.m||'image/jpeg')+';base64,'+j.b).catch(e=>{fotoMem.delete(k);throw e}));return fotoMem.get(k)};
+async function fotoBig(id){modal('Foto',E('p',{class:'mu',id:'fbig'},'⏳ Scarico la foto da Google Drive…'),[cancel()]);try{const u=await fotoGet(id,'get'),p=document.getElementById('fbig');if(p)p.replaceWith(E('img',{src:u,style:'width:100%;border-radius:10px'}))}catch(e){const p=document.getElementById('fbig');if(p)p.textContent='⚠️ '+e.message}}
+function fotoBox(t){const cfg=fotoCfg(),list=()=>Array.isArray((S.tix[t.id]||t).foto)?(S.tix[t.id]||t).foto:[];
+ if(!cfg&&!list().length)return role==='super'?E('div',{style:'margin:6px 0'},E('button',{class:'btn gh sm',onclick:()=>fotoSetup()},'📷 Collega Google Drive per le foto')):null;
+ const canAdd=isA()||mineT(t,uid),box=E('div',{class:'fbox',style:'margin:8px 0'}),inp=E('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:()=>{const f=[...inp.files];inp.value='';fotoAdd(S.tix[t.id]||t,f)}});
+ box.re=async()=>{const L=list(),wait=(await FQ.all().catch(()=>[])).filter(x=>x.t===t.id).length;
+  box.replaceChildren(...[E('div',{class:'row sp',style:'align-items:center'},E('b',{},'📷 Foto'+(L.length?' ('+L.length+')':'')),cfg&&canAdd?E('button',{class:'btn gh sm',onclick:()=>inp.click()},'📷 Aggiungi foto'):null),inp,
+   wait?E('div',{class:'mu'},'⏳ '+wait+(wait>1?' foto in attesa':' foto in attesa')+' di invio a Google Drive'+(navigator.onLine?'…':' (partono quando torna internet)')):null,
+   L.length?E('div',{class:'fgrid',style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'},...L.map(f=>{const im=E('img',{alt:'Foto',title:fmtI(f.at)+' · '+nm(f.by),style:'width:84px;height:84px;object-fit:cover;border-radius:8px;background:#e5e7eb;cursor:pointer',onclick:()=>fotoBig(f.id)});
+    if(cfg)fotoGet(f.id,'th').then(u=>{im.src=u}).catch(()=>{im.alt='⚠️';im.title='Foto non disponibile su Google Drive'});
+    const del=cfg&&(isA()||t.uid===uid||f.by===uid)?E('button',{class:'btn gh sm',title:'Elimina foto',style:'position:absolute;top:2px;right:2px;padding:0 6px;background:#fff',onclick:()=>ask('Eliminare questa foto? Finisce nel cestino di Google Drive.',async()=>{try{await gdrive('del',{id:f.id}).catch(e=>{if(e.net)throw e});const cur=(await db.doc('tix/'+t.id).get()).data()||{};await db.doc('tix/'+t.id).update({foto:(cur.foto||[]).filter(x=>x.id!==f.id)});toast('Foto eliminata')}catch(e){err(e)}tixDetail(S.tix[t.id]||t)})},'✕'):null;
+    return E('span',{style:'position:relative;display:inline-block'},im,del)})):!wait?E('div',{class:'mu'},'Nessuna foto.'):null].filter(Boolean))};
+ fotoBoxes.add(box);box.re();return box}
+/* collegamento del Google Drive della ditta (solo Proprietario): copia lo script, pubblicalo, incolla il link */
+const fotoScript=k=>`// Timbra · foto dei ticket su Google Drive.
+// Incolla tutto qui, salva, poi «Esegui il deployment» → «Nuovo deployment» → tipo «App web»,
+// «Esegui come: Me», «Chi ha accesso: Chiunque». Le foto restano private nel tuo Drive, cartella «Timbra foto».
+const CHIAVE = '${k}'; // chiave segreta: non condividerla
+const CARTELLA = 'Timbra foto';
+function doGet() { return risposta({ ok: true, info: 'Timbra foto: collegamento attivo' }); }
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents);
+    if (q.k !== CHIAVE) return risposta({ error: 'Chiave non valida: ricopia il codice da Timbra e pubblica di nuovo' });
+    if (q.op === 'ping') return risposta({ ok: true, cartella: radice().getUrl() });
+    if (q.op === 'up') {
+      const blob = Utilities.newBlob(Utilities.base64Decode(q.b), 'image/jpeg', String(q.n || 'foto.jpg'));
+      return risposta({ ok: true, id: sotto(String(q.t), String(q.tt || '')).createFile(blob).getId() });
+    }
+    const f = mia(q.id);
+    if (q.op === 'th' || q.op === 'get') {
+      let b = null;
+      if (q.op === 'th') try { b = f.getThumbnail(); } catch (x) {}
+      if (!b) b = f.getBlob();
+      return risposta({ ok: true, m: b.getContentType() || 'image/jpeg', b: Utilities.base64Encode(b.getBytes()) });
+    }
+    if (q.op === 'del') { f.setTrashed(true); return risposta({ ok: true }); }
+    return risposta({ error: 'Operazione sconosciuta' });
+  } catch (x) { return risposta({ error: String(x && x.message || x) }); }
+}
+function risposta(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function radice() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('radice');
+  if (id) try { const c = DriveApp.getFolderById(id); if (!c.isTrashed()) return c; } catch (x) {}
+  const c = DriveApp.createFolder(CARTELLA); p.setProperty('radice', c.getId()); return c;
+}
+function sotto(t, tt) {
+  const r = radice(), id = t.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40), it = r.searchFolders("title contains '" + id + "' and trashed = false");
+  if (it.hasNext()) return it.next();
+  return r.createFolder((tt.replace(/[\\\\/:*?"<>|]/g, ' ').trim().slice(0, 60) || 'Ticket') + ' - ' + id);
+}
+function mia(id) { // solo le foto dentro «Timbra foto», nessun altro file del Drive
+  const f = DriveApp.getFileById(String(id)), r = radice().getId(), ps = f.getParents();
+  while (ps.hasNext()) { const pp = ps.next().getParents(); if (pp.hasNext() && pp.next().getId() === r) return f; }
+  throw new Error('Foto non trovata');
+}
+`;
+function fotoSetup(){const c=S.settings.company||{},key=c.fotoKey||[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(16).padStart(2,'0')).join(''),code=fotoScript(key),
+  u=E('input',{type:'url',value:c.fotoUrl||'',placeholder:'https://script.google.com/macros/s/…/exec'}),msg=E('p',{class:'mu'}),
+  ta=E('textarea',{rows:3,readonly:true,style:'font:12px monospace;display:none'},code),
+  st=(n,...x)=>E('div',{style:'margin:10px 0'},E('b',{},n+' '),...x);
+ modal('📷 Foto dei ticket su Google Drive',E('div',{},
+  E('p',{class:'mu'},'Le foto dei ticket vanno nel Google Drive della ditta (15 GB gratis), cartella «Timbra foto». Si fa una volta sola, da computer, con l\'account Google della ditta.'),
+  st('1.',E('button',{class:'btn sm',type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(code);toast('Codice copiato ✅')}catch(e){ta.style.display='';ta.select();toast('Seleziona il testo qui sotto e copialo (Ctrl+C)')}}},'📋 Copia il codice'),ta),
+  st('2.',E('a',{class:'btn sm gh',href:'https://script.google.com/create',target:'_blank',rel:'noopener',style:'text-decoration:none'},'Apri Google Apps Script'),E('div',{class:'mu',style:'margin-top:4px'},'Cancella quello che c\'è, incolla (Ctrl+V) e premi 💾 Salva.')),
+  st('3.',E('span',{},'In alto a destra: «Esegui il deployment» → «Nuovo deployment» → ⚙️ «App web». In «Chi ha accesso» scegli «Chiunque», poi «Esegui il deployment». Google chiede l\'autorizzazione: scegli il tuo account → «Avanzate» → «Vai a … (non sicuro)» → «Consenti». È normale: lo script è tuo.')),
+  st('4.',E('span',{},'Copia l\'«URL app web» e incollalo qui:'),u),msg),
+  [c.fotoUrl?E('button',{class:'btn gh',onclick:()=>ask('Scollegare Google Drive? Le foto già salvate restano nel Drive, ma nell\'app non si vedono finché non lo ricolleghi.',()=>run(db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:'',fotoKey:key})).then(()=>toast('Google Drive scollegato')),'Scollega')},'Scollega'):null,cancel(),
+   E('button',{class:'btn',onclick:async()=>{const v=u.value.trim();if(!FOTO_RX.test(v)){msg.textContent='Il link deve essere quello dell\'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec';return}
+    msg.textContent='⏳ Provo il collegamento…';try{const j=await gdrive('ping',{},{u:v,k:key});await db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:v,fotoKey:key});close();
+     modal('✅ Google Drive collegato',E('div',{},E('p',{},'Da adesso nei ticket c\'è il pulsante «📷 Aggiungi foto». Le foto finiscono nella cartella «Timbra foto» del tuo Drive.'),j.cartella?E('a',{class:'btn gh sm',href:j.cartella,target:'_blank',rel:'noopener',style:'text-decoration:none'},'📁 Apri la cartella «Timbra foto»'):null),[E('button',{class:'btn',onclick:close},'Ok')]);fotoFlush()}
+    catch(e){msg.textContent='⚠️ Non funziona ancora: '+e.message}}},'Prova e salva')])}
+/* ticket cancellato: le sue foto vanno nel cestino di Google Drive (si recuperano da lì per 30 giorni) */
+function fotoDelAll(t){if(fotoCfg())(t.foto||[]).forEach(f=>gdrive('del',{id:f.id}).catch(()=>{}))}
+addEventListener('online',()=>setTimeout(()=>fotoFlush(),2000));
+setInterval(()=>{if(navigator.onLine)fotoFlush()},120000);
+setTimeout(()=>fotoFlush(),5000);
