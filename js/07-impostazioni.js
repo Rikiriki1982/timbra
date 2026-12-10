@@ -71,7 +71,7 @@ async function usoModal(){const box=E('div',{},E('p',{class:'mu'},'Lettura in co
  const ref=(()=>{try{return new URL((window.PTP_CFG||{}).url).hostname.split('.')[0]}catch(_){return''}})(),dash='https://supabase.com/dashboard/org/_/usage'+(ref?'?projectRef='+ref:'');
  modal('📊 Risorse usate e rimanenti',box,[E('button',{class:'btn',onclick:close},'Chiudi')]);
  let r;try{if(!window.ptpUso)throw Object.assign(new Error('manca'),{manca:true});r=await window.ptpUso()}
- catch(e){box.replaceChildren(E('p',{},e.manca?'Per vedere le risorse manca un aggiornamento del database: va eseguito una volta il file supabase/step14-risorse-usate.sql nell\'SQL Editor di Supabase.':'Non riesco a leggere le risorse: '+e.message));return}
+ catch(e){box.replaceChildren(E('p',{},e.manca?'Per vedere le risorse manca un aggiornamento del database: va eseguito una volta il file supabase/setup.sql nell\'SQL Editor di Supabase.':'Non riesco a leggere le risorse: '+e.message));return}
  const n=x=>Number(x)||0,num=x=>n(x).toLocaleString('it-IT');
  box.replaceChildren(
   E('p',{class:'mu'},'Piano gratuito Supabase di questa ditta. Dati letti adesso.'),

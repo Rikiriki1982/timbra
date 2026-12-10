@@ -2,11 +2,9 @@
    I file in questa cartella si caricano in ordine (vedi boot.js) e condividono le stesse variabili. */
 "use strict";
 /* ---------- stato, ticket, invio per email, storico, modifiche di altri admin ---------- */
-const REMOTE=!!store.remote,LOGOK=REMOTE;
 const nowIso=()=>new Date().toISOString();
 const fmtDT=iso=>{try{return new Date(iso).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return String(iso||"")}};
 function statoBadge(a){const s=statoOf(a);return `<span class="sbadge ${s}">${STATI[s]}</span>`}
-if(LOGOK)$("#tabLog").hidden=false;
 
 /* un altro admin ha cambiato listino, clienti o dati azienda: le modifiche sono state unite */
 window.PREV_ON_REMOTE=(k,v,conf)=>{
@@ -32,17 +30,17 @@ function fillStato(){
   if((q.stato==="bozza"||q.stato==="inviato")&&sc&&st!=="scaduto")t+=(t?" · ":"")+"valido fino al "+fmtDate(sc);
   if(q.inviato&&q.inviato.at)t+=(t?" · ":"")+"inviato "+fmtDT(q.inviato.at)+(q.inviato.a?" a "+q.inviato.a:"");
   $("#statoInfo").textContent=t;
-  const bt=$("#bTicket");bt.hidden=!(REMOTE&&q.stato==="accettato");bt.textContent=q.ticket?"🎫 Ticket creato":"🎫 Crea ticket"}
+  const bt=$("#bTicket");bt.hidden=q.stato!=="accettato";bt.textContent=q.ticket?"🎫 Ticket creato":"🎫 Crea ticket"}
 $("#q_stato").addEventListener("change",e=>{const v=e.target.value;setStato(q,v);saveQuote(true);fillStato();
-  if(v==="accettato"&&REMOTE&&!q.ticket)toast("Accettato! Ora puoi creare il ticket per il lavoro")});
+  if(v==="accettato"&&!q.ticket)toast("Accettato! Ora puoi creare il ticket per il lavoro")});
 $("#bTicket").onclick=()=>{if(!q.salvato)saveQuote(true);ticketModal(archive.find(x=>x.id===q.id)||q)};
 function statoPicker(a){
   modal(`<h3>Stato del preventivo ${esc(a.numero)}</h3><p class="hint">${esc(a.cliente.nome||"")} · ora: ${statoBadge(a)}</p>
    <div style="display:grid;gap:8px;margin-top:8px">${["bozza","inviato","accettato","rifiutato"].map(s=>`<button class="btn${(a.stato||"bozza")===s?" primary":""}" data-s="${s}">${STATI[s]}</button>`).join("")}
-   ${REMOTE&&a.stato==="accettato"?`<button class="btn" id="spTix">${a.ticket?"🎫 Ticket già creato: creane un altro":"🎫 Crea ticket"}</button>`:""}
+   ${a.stato==="accettato"?`<button class="btn" id="spTix">${a.ticket?"🎫 Ticket già creato: creane un altro":"🎫 Crea ticket"}</button>`:""}
    <button class="btn" data-close>Chiudi</button></div>`);
   $$(".modal [data-s]").forEach(b=>b.onclick=()=>{const s=b.dataset.s;closeModal();applyStato(a.id,s);toast(`Preventivo ${a.numero}: ${STATI[s]}`);
-    if(s==="accettato"&&REMOTE&&!a.ticket)setTimeout(()=>statoPicker(a),50)});
+    if(s==="accettato"&&!a.ticket)setTimeout(()=>statoPicker(a),50)});
   const t=$("#spTix");if(t)t.onclick=()=>ticketModal(a)}
 
 /* --- dal preventivo al ticket --- */
@@ -67,7 +65,6 @@ function ticketMat(a){
 /* indirizzo dell'intervento: la sede esecutiva / cantiere se c'è, altrimenti la sede legale con CAP e provincia */
 function ticketAddr(c){c=c||{};return String(c.esecutiva||"").trim()||cliSede(c)}
 async function ticketModal(a){
-  if(!REMOTE)return toast("I ticket si creano solo con l'accesso all'app");
   let T;try{T=await loadTeam()}catch(e){return toast("Non riesco a leggere il team: "+(e.message||e))}
   const c=a.cliente||{},title=((c.nome||"Cliente")+" – "+(a.oggetto||"preventivo "+a.numero)).replace(/\s+/g," ").slice(0,110);
   const opt=(v,l,sel)=>`<option value="${v}"${sel?" selected":""}>${l}</option>`;
@@ -178,7 +175,7 @@ function logItem(e){
   const more=lines.length>15?`<li class="muted">… e altre ${lines.length-15} modifiche</li>`:"";
   return `<div class="log-item"><div class="log-head"><span class="muted" style="font-family:var(--mono);font-size:12.5px">${fmtDT(e.at)}</span><span>👤 ${esc(who)}</span><span>${what}</span></div><ul>${lines.slice(0,15).map(l=>`<li>${l}</li>`).join("")}${more}</ul></div>`}
 async function loadLog(reset){
-  if(!LOGOK)return;const box=$("#logList");if(reset){LOG.from=0;LOG.rows={};box.innerHTML='<p class="muted">Carico…</p>'}
+  const box=$("#logList");if(reset){LOG.from=0;LOG.rows={};box.innerHTML='<p class="muted">Carico…</p>'}
   $("#logDoc").innerHTML=LOG.doc?`<span class="sbadge">${esc(LOG.label)}</span> <button class="btn small" id="logAll">Mostra tutto</button>`:"";
   if(LOG.doc)$("#logAll").onclick=()=>{LOG.doc="";loadLog(true)};
   try{
@@ -189,7 +186,7 @@ async function loadLog(reset){
     if(reset)box.innerHTML=r.data.length?"":'<p class="muted">Nessuna modifica registrata finora.</p>';
     r.data.forEach(e=>box.insertAdjacentHTML("beforeend",logItem(e)));
     LOG.from+=r.data.length;$("#logMore").hidden=r.data.length<50;
-  }catch(e){const m=String(e&&e.message||e);box.innerHTML=`<p class="muted">${/prev_log/.test(m)?"Lo storico non è ancora attivo: va eseguito su Supabase il file SQL del passo 3 (step3-preventivi.sql).":"Storico non disponibile: "+esc(m)}</p>`}}
+  }catch(e){const m=String(e&&e.message||e);box.innerHTML=`<p class="muted">${/prev_log/.test(m)?"Lo storico non è ancora attivo: va eseguito su Supabase il file supabase/setup.sql.":"Storico non disponibile: "+esc(m)}</p>`}}
 $("#logFilter").addEventListener("change",()=>{LOG.doc="";loadLog(true)});
 $("#logReload").onclick=()=>loadLog(true);$("#logMore").onclick=()=>loadLog(false);
 // un preventivo eliminato si può recuperare dallo storico (senza le immagini, che non vengono conservate)
