@@ -68,7 +68,7 @@ function saveQuote(silent){
   q.salvato=true;q.aggiornato=new Date().toISOString();
   const i=archive.findIndex(a=>a.id===q.id);const copy=JSON.parse(JSON.stringify(q));
   if(i>=0)archive[i]=copy;else archive.unshift(copy);
-  const k=numOf(q.numero);if(k>=n(az.next)){az.next=k+1;store.set("azienda",az);fillCompany()}
+  const k=(q.importato&&q.importato.numDoc)?0:numOf(q.numero);if(k>=n(az.next)){az.next=k+1;store.set("azienda",az);fillCompany()}
   // salva il cliente per riusarlo
   if(q.cliente.nome){const cl=store.get("clienti",[]);const j=cl.findIndex(c=>c.nome.toLowerCase()===q.cliente.nome.toLowerCase());if(j>=0)cl[j]=Object.assign({},q.cliente);else cl.push(Object.assign({},q.cliente));store.set("clienti",cl);refreshClientList()}
   if(store.set("archivio",archive)){store.set("bozza",q);if(!silent)toast("Preventivo "+q.numero+" salvato")}
@@ -93,7 +93,7 @@ $("#arcTable").addEventListener("click",e=>{const b=e.target.closest("[data-a]")
   if(b.dataset.a==="open"){q=normalize(JSON.parse(JSON.stringify(a)));fillForm();show("quote")}
   else if(b.dataset.a==="stato")statoPicker(a);
   else if(b.dataset.a==="log")openLog("prevq",a.id,"Preventivo "+a.numero);
-  else if(b.dataset.a==="dup"){q=normalize(JSON.parse(JSON.stringify(a)));q.id=uid();q.numero=nextNumber();q.data=today();q.salvato=false;q.rev="";q.stato="bozza";delete q.statoStoria;delete q.ticket;delete q.inviato;fillForm();show("quote");toast("Copia creata con nuovo numero "+q.numero)}
+  else if(b.dataset.a==="dup"){q=normalize(JSON.parse(JSON.stringify(a)));q.id=uid();q.numero=nextNumber();q.data=today();q.salvato=false;q.rev="";q.stato="bozza";delete q.statoStoria;delete q.ticket;delete q.inviato;delete q.importato;fillForm();show("quote");toast("Copia creata con nuovo numero "+q.numero)}
   else if(b.dataset.a==="del"){confirmBox(`Eliminare il preventivo ${esc(a.numero)}?`,()=>{archive=archive.filter(x=>x.id!==id);store.set("archivio",archive);renderArchive()})}});
 $("#bBackup").onclick=()=>{const data=JSON.stringify({azienda:az,listino:catalog,archivio:archive,clienti:store.get("clienti",[])});saveFile("preventivi-backup.json",data,"application/json")};
 $("#bRestore").onclick=()=>{modal(`<h3>Ripristina backup</h3><p class="hint">Incolla il testo del backup oppure scegli il file .json.</p><textarea id="rsT" class="inp" rows="8"></textarea>
@@ -135,8 +135,8 @@ $("#bSave").onclick=()=>savePdf();
 $("#bOpen").onclick=()=>{$("#filePdf").value="";$("#filePdf").click()};
 $("#filePdf").addEventListener("change",e=>{const f=e.target.files[0];if(f)openPdf(f)});
 $("#bNew").onclick=()=>{modal(`<h3>Nuovo preventivo</h3><p class="hint">Le modifiche non salvate di quello attuale andranno perse. Che tipo di preventivo vuoi fare?</p>
-  <div style="display:grid;gap:8px"><button class="btn primary" id="nvLav">🔧 Lavoro: installazione, prodotti e manodopera</button><button class="btn primary" id="nvCon">🌐 Connessione: abbonamento servizi (una tantum + canone mensile)</button><button class="btn" data-close>Annulla</button></div>`);
+  <div style="display:grid;gap:8px"><button class="btn primary" id="nvLav">🔧 Lavoro: installazione, prodotti e manodopera</button><button class="btn primary" id="nvCon">🌐 Connessione: abbonamento servizi (una tantum + canone mensile)</button><button class="btn" id="nvImp">📥 Importa un preventivo già fatto (Word, PDF, Excel)</button><button class="btn" data-close>Annulla</button></div>`);
   const go=tipo=>{closeModal();q=newQuote(false);q.tipo=tipo;normalize(q);store.set("bozza",q);fillForm();toast("Nuovo preventivo "+q.numero)};
-  $("#nvLav").onclick=()=>go("lavoro");$("#nvCon").onclick=()=>go("conn")};
+  $("#nvLav").onclick=()=>go("lavoro");$("#nvCon").onclick=()=>go("conn");$("#nvImp").onclick=()=>importModal()};
 $("#bPrint").onclick=()=>{const old=document.title;document.title=`Preventivo ${q.numero} ${q.cliente.nome}`.replace(/[\/\\:]/g,"-");window.print();setTimeout(()=>document.title=old,1000)};
 

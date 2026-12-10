@@ -49,13 +49,14 @@ let q=store.get("bozza",null);
 if(!q)q=newQuote(false);
 normalize(q);
 // bozza non ancora salvata: data di oggi
-if(!q.salvato)q.data=today();
+if(!q.salvato&&!q.importato)q.data=today();
 if(!archive)archive=[];
 function normalize(x){if(!x.tipo)x.tipo="lavoro";if(!STATI[x.stato])x.stato="bozza";if(!Array.isArray(x.conn))x.conn=[];if(!Array.isArray(x.voip))x.voip=[];Object.keys(CONN_DEF).forEach(k=>{if(x[k]==null)x[k]=CONN_DEF[k]});if(!x.layout)x.layout="lumia";if(x.titoloTab==null)x.titoloTab="";if(x.dataTab==null)x.dataTab=true;if(!x.totIva)x.totIva="piu";
   x.righe.forEach(r=>{if(r.pers==null)r.pers=1;if(r.codice==null)r.codice=""});return x}
 
 function numOf(v){const m=String(v||"").replace(az.pref||"\u0000","").match(/\d+/);return m?parseInt(m[0],10):0}
-function nextNum(){const used=(archive||[]).map(a=>numOf(a.numero));return Math.max(n(az.next)||1,...used.map(x=>x+1))}
+/* i preventivi importati col loro numero originale non spostano la numerazione */
+function nextNum(){const used=(archive||[]).filter(a=>!(a.importato&&a.importato.numDoc)).map(a=>numOf(a.numero));return Math.max(n(az.next)||1,...used.map(x=>x+1))}
 function nextNumber(){const y=new Date().getFullYear(),k=nextNum();return `${az.pref?az.pref+" ":""}${az.formato==="anno"?String(k).padStart(3,"0")+"/"+y:k}`}
 function blankRow(cat){return{id:uid(),cat:cat||"mat",codice:"",titolo:"",descr:"",um:cat==="man"?"h":"pz",qta:1,pers:1,prezzo:0,sconto:0,omaggio:false,img:cat==="man"?IMG.tools:"",link:""}}
 function newQuote(sample){
