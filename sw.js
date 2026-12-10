@@ -1,7 +1,7 @@
 // Service worker: l'app resta apribile anche offline. Rete per prima, cache come riserva.
 // Memorizza solo i file dell'app (stessa origine), mai le chiamate a Supabase.
-const C = 'ptp-pages9';
-const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261210f');
+const C = 'ptp-pages10';
+const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261210g');
 // libreria del database dentro l'app (non da un sito esterno): così l'app si apre anche senza internet
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './js/lib/supabase.min.js?v=2.45.4', ...JS];
 self.addEventListener('install', e => {

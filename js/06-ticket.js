@@ -488,6 +488,11 @@ function doPost(e) {
       const blob = Utilities.newBlob(Utilities.base64Decode(q.b), 'image/jpeg', String(q.n || 'foto.jpg'));
       return risposta({ ok: true, id: sotto(String(q.t), String(q.tt || '')).createFile(blob).getId() });
     }
+    if (q.op === 'spazio') { // spazio usato: tutto il Drive e le foto di Timbra
+      const fs = radice().getFolders(); let n = 0, b = 0;
+      while (fs.hasNext()) { const it = fs.next().getFiles(); while (it.hasNext()) { const x = it.next(); if (!x.isTrashed()) { n++; b += x.getSize(); } } }
+      return risposta({ ok: true, usato: DriveApp.getStorageUsed(), limite: DriveApp.getStorageLimit(), foto: n, fotoB: b });
+    }
     const f = mia(q.id);
     if (q.op === 'th' || q.op === 'get') {
       let b = null;
@@ -525,7 +530,8 @@ function fotoSetup(){const c=S.settings.company||{},key=c.fotoKey||[...crypto.ge
   st('1.',E('button',{class:'btn sm',type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(code);toast('Codice copiato ✅')}catch(e){ta.style.display='';ta.select();toast('Seleziona il testo qui sotto e copialo (Ctrl+C)')}}},'📋 Copia il codice'),ta),
   st('2.',E('a',{class:'btn sm gh',href:'https://script.google.com/create',target:'_blank',rel:'noopener',style:'text-decoration:none'},'Apri Google Apps Script'),E('div',{class:'mu',style:'margin-top:4px'},'Cancella quello che c\'è, incolla (Ctrl+V) e premi 💾 Salva.')),
   st('3.',E('span',{},'In alto a destra: «Esegui il deployment» → «Nuovo deployment» → ⚙️ «App web». In «Chi ha accesso» scegli «Chiunque», poi «Esegui il deployment». Google chiede l\'autorizzazione: scegli il tuo account → «Avanzate» → «Vai a … (non sicuro)» → «Consenti». È normale: lo script è tuo.')),
-  st('4.',E('span',{},'Copia l\'«URL app web» e incollalo qui:'),u),msg),
+  st('4.',E('span',{},'Copia l\'«URL app web» e incollalo qui:'),u),
+  c.fotoUrl?E('p',{class:'mu'},'Script già collegato e vuoi solo aggiornarlo? Premi «📋 Copia il codice», apri script.google.com, entra nel progetto che avevi creato, sostituisci tutto il testo e premi 💾 Salva. Poi «Esegui il deployment» → «Gestisci deployment» → ✏️ → Versione «Nuova versione» → «Esegui il deployment». Il link resta lo stesso: premi «Prova e salva».'):null,msg),
   [c.fotoUrl?E('button',{class:'btn gh',onclick:()=>ask('Scollegare Google Drive? Le foto già salvate restano nel Drive, ma nell\'app non si vedono finché non lo ricolleghi.',()=>run(db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:'',fotoKey:key})).then(()=>toast('Google Drive scollegato')),'Scollega')},'Scollega'):null,cancel(),
    E('button',{class:'btn',onclick:async()=>{const v=u.value.trim();if(!FOTO_RX.test(v)){msg.textContent='Il link deve essere quello dell\'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec';return}
     msg.textContent='⏳ Provo il collegamento…';try{const j=await gdrive('ping',{},{u:v,k:key});await db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:v,fotoKey:key});close();
