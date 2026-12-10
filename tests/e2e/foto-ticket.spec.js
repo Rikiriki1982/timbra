@@ -106,3 +106,28 @@ test.describe('nuovo ticket',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+
+test.describe('risorse',()=>{
+  const d=conDrive();d.rpc.uso_risorse={db:52428800,file:1048576,nfile:1,vocali:1,utenti:2,attivi:2,mese:2,tabelle:[]};
+  test.use({db:d});
+  test('il riquadro Risorse mostra lo spazio di Google Drive',async({page})=>{
+    await page.route(/script\.google\.com/,r=>{const q=JSON.parse(r.request().postData());
+      r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(q.op==='spazio'?{ok:true,usato:2*1024**3,limite:15*1024**3,foto:42,fotoB:12*1024**2}:{error:'?'})})});
+    await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Team'}).click();
+    await page.getByRole('button',{name:'📊 Risorse'}).click();
+    const r=page.locator('.md .uso',{hasText:'Google Drive'});
+    await expect(r).toContainText('Usato 2,00 GB su 15,00 GB');
+    await expect(r).toContainText('42 foto di Timbra (12,0 MB)');
+    expect(page.errors).toEqual([]);
+  });
+  test('con lo script vecchio chiede di aggiornarlo',async({page})=>{
+    await page.route(/script\.google\.com/,r=>r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({error:'Foto non trovata'})}));
+    await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Team'}).click();
+    await page.getByRole('button',{name:'📊 Risorse'}).click();
+    await page.locator('.md').getByRole('button',{name:'🔄 Aggiorna lo script'}).click();
+    await expect(page.locator('.md')).toContainText('Gestisci deployment');
+    expect(page.errors).toEqual([]);
+  });
+});
