@@ -342,7 +342,9 @@ begin
         -- e può usare il proprio cronometro del lavoro (Avvio / Pausa / Fine: lo calcola il trigger tix_clock)
         || case when new.data->>'clk_do' in ('start','pause','stop') then jsonb_build_object('clk_do', new.data->'clk_do') else '{}'::jsonb end
         -- e se il ticket è scaduto può ripianificarlo: solo la data di scadenza (resta nello storico)
-        || case when new.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' then jsonb_build_object('due', new.data->'due') else '{}'::jsonb end;
+        || case when new.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' then jsonb_build_object('due', new.data->'due') else '{}'::jsonb end
+        -- e può aggiungere o togliere le foto del lavoro (salvate su Google Drive: qui c'è solo l'elenco)
+        || case when jsonb_typeof(new.data->'foto') = 'array' then jsonb_build_object('foto', new.data->'foto') else '{}'::jsonb end;
     end if;
     return new;
   end if;
