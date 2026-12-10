@@ -305,6 +305,14 @@ async function clkDo(t,a){let f;try{await db.doc('tix/'+t.id).update({clk_do:a})
  if(!f)return close();const x={...f,id:t.id},c=x.clk?.[uid];if(a==='start'&&c?.on){const d=Date.now()-c.on;CLK_SK=Math.abs(d)<1e4?0:d}
  toast({start:'▶ Lavoro avviato',pause:'⏸ Lavoro in pausa',stop:'⏹ Lavoro finito: '+fmtMin(Math.round(clkMs(c)/60000))}[a]);
  if(a==='stop'&&x.status!=='Fatto'&&canRep(x))return doneModal(x);tixDetail(x)}
+/* all'uscita il lavoro in corso sui ticket va in pausa da solo (il ticket può durare più giorni);
+   all'entrata del giorno dopo l'app chiede se riprenderlo */
+async function clkPauseAll(){const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]?.on);for(const t of l){try{await db.doc('tix/'+t.id).update({clk_do:'pause'})}catch(e){}}
+ if(l.length)setTimeout(()=>toast('⏸ Lavoro in pausa fino a domani: '+l.map(t=>t.title).join(', ')),1600);return l.length}
+function clkResume(){if($('#ov')||seen('riprendi'))return;const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]&&!t.clk[uid].on&&!t.clk[uid].end).sort(tSort);if(!l.length)return;seen('riprendi',1);
+ modal('⏸ Lavori in pausa',E('div',{},E('p',{},l.length>1?'Questi lavori sono in pausa. Vuoi riprenderne uno?':'Questo lavoro è in pausa. Vuoi riprenderlo?'),
+  ...l.map(t=>E('div',{class:'row',style:'align-items:center;margin:6px 0'},E('span',{style:'flex:1'},E('b',{},t.title),E('span',{class:'mu'},' · fatto finora '+fmtMin(Math.round(clkMs(t.clk[uid])/60000)))),E('button',{class:'btn ok sm',onclick:()=>{close();clkDo(t,'start')}},'▶ Riprendi')))),
+  [E('button',{class:'btn gh',onclick:close},'Più tardi')])}
 function clkCard(t){const cs=t.clk||{},me=cs[uid],open=t.status!=='Fatto'&&canRep(t),oth=Object.keys(cs).filter(k=>k!==uid);
  if(!open&&!Object.keys(cs).length)return null;
  const live=[],sp=(c,f)=>{const e=E('b',{style:'font-variant-numeric:tabular-nums'},f(c));if(c?.on)live.push(()=>e.textContent=f(c));return e},
