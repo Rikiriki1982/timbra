@@ -77,6 +77,7 @@ async function usoModal(){const box=E('div',{},E('p',{class:'mu'},'Lettura in co
   E('p',{class:'mu'},'Piano gratuito Supabase di questa ditta. Dati letti adesso.'),
   usoBar('🗄️ Spazio database',n(r.db),FREE.db,fmtB),
   usoBar('🎙️ Spazio file (vocali dei ticket)',n(r.file),FREE.file,fmtB,num(r.vocali)+' vocali'),
+  usoDrive(),
   usoBar('👥 Utenti attivi questo mese',n(r.mese),FREE.mau,num,num(r.attivi)+' account attivi su '+num(r.utenti)),
   (r.tabelle||[]).length?E('details',{},E('summary',{},'Cosa occupa più spazio nel database'),E('table',{},(r.tabelle||[]).map(t=>E('tr',{},E('td',{},TABN[t.t]||t.t),E('td',{style:'text-align:right;white-space:nowrap'},fmtB(n(t.b))))))):null,
   E('h3',{},'Non leggibili dall\'app'),
@@ -84,3 +85,13 @@ async function usoModal(){const box=E('div',{},E('p',{class:'mu'},'Lettura in co
   E('div',{},[['🌐 Traffico dati (download)','5 GB al mese + 5 GB dalla cache'],['⚡ Chiamate alle funzioni (notifiche, trascrizione vocali, inviti)','500.000 al mese'],['🔄 Collegamenti in tempo reale','200 contemporanei'],['💬 Messaggi in tempo reale','2 milioni al mese']].map(([a,b])=>E('div',{style:'padding:6px 0;border-bottom:1px solid #e5e7eb'},E('div',{},a),E('div',{class:'mu'},'Limite gratuito: '+b)))),
   E('a',{class:'btn gh sm',href:dash,target:'_blank',rel:'noopener',style:'margin-top:8px'},'Apri l\'utilizzo su Supabase'),
   E('p',{class:'mu',style:'margin-top:10px'},'Da sapere: un singolo file può pesare al massimo 50 MB (i vocali dell\'app al massimo 15 MB). Se nessuno usa l\'app per 7 giorni, Supabase mette in pausa il progetto (si riattiva dal sito di Supabase). Superati i limiti il piano gratuito non addebita nulla: Supabase avvisa e può limitare il servizio.'))}
+/* spazio di Google Drive (foto dei ticket, step16): lo chiede allo script di Google della ditta */
+function usoDrive(){const t=E('div',{class:'uso'},E('div',{},'📷 Google Drive (foto dei ticket)'),E('div',{class:'mu'},'Lettura in corso…'));
+ if(!fotoCfg()){t.replaceChildren(E('div',{},'📷 Google Drive (foto dei ticket)'),E('div',{class:'mu'},'Non collegato: le foto dei ticket si salvano su Google Drive dopo il collegamento (Team → «📷 Foto su Drive», solo Proprietario).'));return t}
+ const nf=Object.values(S.tix).reduce((a,x)=>a+(Array.isArray(x.foto)?x.foto.length:0),0);
+ gdrive('spazio',{}).then(j=>{const u=Number(j.usato)||0,l=Number(j.limite)||0,ex=(Number(j.foto)||0).toLocaleString('it-IT')+' foto di Timbra ('+fmtB(Number(j.fotoB)||0)+'). Lo spazio di Google Drive è condiviso con Gmail e Google Foto dello stesso account.';
+   t.replaceWith(l>0?usoBar('📷 Google Drive (foto dei ticket)',u,l,fmtB,ex):E('div',{class:'uso'},E('div',{},'📷 Google Drive (foto dei ticket)'),E('div',{class:'mu'},'Usato '+fmtB(u)+' · spazio senza limite. '+ex)))})
+  .catch(e=>{const old=!e.net&&!/chiave/i.test(e.message);t.replaceChildren(E('div',{},'📷 Google Drive (foto dei ticket)'),
+   E('div',{class:'mu'},old?'Per vedere lo spazio va aggiornato lo script di Google (una volta sola): '+(role==='super'?'tocca il pulsante qui sotto.':'chiedilo al Proprietario.')+' Foto nei ticket: '+nf.toLocaleString('it-IT')+'.':'Non riesco a leggere lo spazio di Google Drive: '+e.message),
+   old&&role==='super'?E('button',{class:'btn gh sm',style:'margin-top:6px',onclick:()=>fotoSetup()},'🔄 Aggiorna lo script'):null)});
+ return t}
