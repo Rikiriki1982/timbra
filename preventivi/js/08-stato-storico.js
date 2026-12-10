@@ -189,7 +189,7 @@ async function loadLog(reset){
     if(reset)box.innerHTML=r.data.length?"":'<p class="muted">Nessuna modifica registrata finora.</p>';
     r.data.forEach(e=>box.insertAdjacentHTML("beforeend",logItem(e)));
     LOG.from+=r.data.length;$("#logMore").hidden=r.data.length<50;
-  }catch(e){const m=String(e&&e.message||e);box.innerHTML=`<p class="muted">${/prev_log/.test(m)?"Lo storico non è ancora attivo: va eseguito su Supabase il file SQL del passo 3 (step3-preventivi.sql).":"Storico non disponibile: "+esc(m)}</p>`}}
+  }catch(e){const m=String(e&&e.message||e);box.innerHTML=`<p class="muted">${/prev_log/.test(m)?"Lo storico non è ancora attivo: va eseguito su Supabase il file supabase/setup.sql.":"Storico non disponibile: "+esc(m)}</p>`}}
 $("#logFilter").addEventListener("change",()=>{LOG.doc="";loadLog(true)});
 $("#logReload").onclick=()=>loadLog(true);$("#logMore").onclick=()=>loadLog(false);
 // un preventivo eliminato si può recuperare dallo storico (senza le immagini, che non vengono conservate)
