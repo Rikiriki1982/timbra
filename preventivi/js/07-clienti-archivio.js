@@ -70,7 +70,7 @@ function saveQuote(silent){
   if(i>=0)archive[i]=copy;else archive.unshift(copy);
   const k=(q.importato&&q.importato.numDoc)?0:numOf(q.numero);if(k>=n(az.next)){az.next=k+1;store.set("azienda",az);fillCompany()}
   // salva il cliente per riusarlo
-  if(q.cliente.nome){const cl=store.get("clienti",[]);const j=cl.findIndex(c=>c.nome.toLowerCase()===q.cliente.nome.toLowerCase());if(j>=0)cl[j]=Object.assign({},q.cliente);else cl.push(Object.assign({},q.cliente));store.set("clienti",cl);refreshClientList()}
+  if(q.cliente.nome){const cl=store.get("clienti",[]);const j=cl.findIndex(c=>c.nome.toLowerCase()===q.cliente.nome.toLowerCase());if(j>=0)cl[j]=Object.assign({},cl[j],q.cliente);/* tieni tipo (privato/azienda/reseller) e dati scritti nella pagina Clienti */else cl.push(Object.assign({},q.cliente));store.set("clienti",cl);refreshClientList()}
   if(store.set("archivio",archive)){store.set("bozza",q);if(!silent)toast("Preventivo "+q.numero+" salvato")}
 }
 /* preventivi inviati da più di 7 giorni e ancora senza risposta: da richiamare */

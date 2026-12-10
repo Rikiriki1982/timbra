@@ -10,7 +10,7 @@ function tCls(t){if(t.status==='Fatto')return'done';if(!t.due)return'none';const
 const tSort=(a,b)=>((a.due||'9')+(a.time||'99:99')).localeCompare((b.due||'9')+(b.time||'99:99'))||PRK.indexOf(a.prio||'normale')-PRK.indexOf(b.prio||'normale')||(a.created||0)-(b.created||0);
 let tVis=[];
 function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id);const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),
-  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',t.cliente?.nome?'🏢 '+t.cliente.nome:'',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
+  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',t.interno?'🏠 Interno':t.cliente?.nome?'🏢 '+t.cliente.nome:'',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixDetail(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
@@ -24,6 +24,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
  modal(t.title,E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
    t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
+   t.interno?E('div',{style:'margin:4px 0'},intLbl()):null,
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
    ln('Scadenza',t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
@@ -36,7 +37,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
-const TXF={cliente:'Cliente',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
+const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
  TXS={Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'};
 function txv(k,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return'—';
  if(k==='status')return TXS[v]||v;if(k==='prio')return(PR[v]||[v])[0];if(k==='due')return fmtD(v);
@@ -146,7 +147,7 @@ function vTix(){tVis=[];hidePv();const T=today(),sc=S.tv||(S.tv=tvDef()),vis=Obj
  else if(sc==='arch')body=E('div',{},E('p',{class:'mu',style:'margin:8px 0'},'I ticket completati si nascondono dall\'agenda e restano qui. Tocca ↩ per riportarne uno tra quelli attivi.'),arch.length?arch.map(t=>tRow(t,{arch:1})):E('div',{class:'card mu'},'Archivio vuoto.'));
  else body=E('div',{},...[['Fare','🔵 Da fare'],['Attesa','🟡 In attesa']].map(([s,lb])=>sec(lb,op.filter(t=>t.status===s))));
  const bar=S.tsel?tixBar():null;
- return E('div',{style:S.tsel?'padding-bottom:70px':''},E('div',{class:'row sp'},E('h2',{},'Ticket & interventi'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tsel=S.tsel?null:new Set();render()}},S.tsel?'✕ Fine selezione':'☑ Seleziona'),voice?.capisci?E('button',{class:'btn gh sm',onclick:()=>dtModal()},'🎤 Detta'):null,E('button',{class:'btn sm',onclick:()=>tixModal()},'+ Nuovo'))),tabs,E('div',{class:'trow'},isA()&&sc!=='oggi'?E('label',{class:'tgl'},E('input',{type:'checkbox',checked:!!S.tmine,onchange:e=>{S.tmine=e.target.checked;render()}}),'Solo i miei'):E('span',{}),E('span',{class:'tlk'},TVS.some(x=>x[0]===sc)?(tvDef()===sc?E('span',{class:'mu'},'📌 Vista predefinita'):E('a',{href:'#',onclick:e=>{e.preventDefault();tvSet(sc)}},'📌 Rendi predefinita')):null,isA()?E('a',{class:'btn gh sm',href:'preventivi/',style:'text-decoration:none'},'📄 Preventivi'):null)),sc==='mese'||sc==='arch'?null:tixLegend(),body,bar)}
+ return E('div',{style:S.tsel?'padding-bottom:70px':''},E('div',{class:'row sp'},E('h2',{},'Ticket & interventi'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tsel=S.tsel?null:new Set();render()}},S.tsel?'✕ Fine selezione':'☑ Seleziona'),voice?.capisci?E('button',{class:'btn gh sm',onclick:()=>dtModal()},'🎤 Detta'):null,E('button',{class:'btn sm',onclick:()=>tixModal()},'+ Nuovo'))),tabs,E('div',{class:'trow'},isA()&&sc!=='oggi'?E('label',{class:'tgl'},E('input',{type:'checkbox',checked:!!S.tmine,onchange:e=>{S.tmine=e.target.checked;render()}}),'Solo i miei'):E('span',{}),E('span',{class:'tlk'},TVS.some(x=>x[0]===sc)?(tvDef()===sc?E('span',{class:'mu'},'📌 Vista predefinita'):E('a',{href:'#',onclick:e=>{e.preventDefault();tvSet(sc)}},'📌 Rendi predefinita')):null,isA()?E('button',{class:'btn gh sm',onclick:()=>{S.tab='cli';S.cli=null;render()}},'👥 Clienti'):null,isA()?E('a',{class:'btn gh sm',href:'preventivi/',style:'text-decoration:none'},'📄 Preventivi'):null)),sc==='mese'||sc==='arch'?null:tixLegend(),body,bar)}
 function vRep(){const csvR=[],u=!isA()?uid:repIds().includes(S.sel||uid)?S.sel||uid:repIds()[0]||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),r=calc(u,y,mo),n=new Date(y,mo+1,0).getDate(),rows=[];
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,mo,i)),d=S.days[u+'_'+dt],pd=pDay(u,dt);if(d||pd.h){const s=sE(u,dt),pc=pd.h?f1(pd.h)+' h · '+pd.t:'';
   rows.push(d?[dt,rShow(d.in,rIn,d),rShow(d.out,rOut,d),d.pause||0,f1(net(d)),f1(Math.min(net(d),s)),f1(ot(net(d),s)),pc]:[dt,'','','','','','',pc]);
@@ -218,6 +219,8 @@ const FAQ=[
 ['Il cronometro del ticket si ferma quando esco?','Sì. Un lavoro può durare tutto il giorno o più giorni: quando timbri l\'uscita, il tuo cronometro sui ticket in corso va in pausa da solo, e le ore fatte restano. Il giorno dopo, quando timbri l\'entrata, l\'app ti chiede se vuoi riprendere il lavoro con «▶ Riprendi».'],
 ['Come vedo tutti gli interventi di un cliente?','Nel ticket scegli il cliente nel campo «🏢 Cliente» (Proprietario e Admin lo trovano già nell\'archivio dei preventivi, e l\'indirizzo si compila da solo). Poi, aprendo il ticket, premi «📂 Storico del cliente»: vedi tutti i suoi interventi con le ore di lavoro e, per Proprietario e Admin, i suoi preventivi.'],
 ['Come creo un ticket parlando?','Nella pagina Ticket premi «🎤 Detta», poi «Inizia a parlare» e racconta il lavoro come a un collega (cosa, cliente, dove, quando, a chi). Premi «Ho finito»: l\'app compila da sola i campi e in una sola schermata ti mostra tutti quelli che mancano. Detti tutto in una volta («🎤 Detta quello che manca») o lo scrivi, poi premi «💾 Salva». Se non ti servono premi «⏭ Salta tutte e salva». «✏️ Correggi» apre il modulo completo.'],
+['Dove vedo tutti i clienti?','Proprietario e Admin, nella pagina Ticket, premono «👥 Clienti». Ci sono tutti i clienti dei preventivi e dei ticket, divisi in Privati, Aziende e Reseller. Ogni cliente scritto in un ticket entra da solo nell\'elenco: quelli nuovi sono segnati «⚠️ Da completare». Tocca il cliente per scegliere il tipo e scrivere indirizzo, telefono, email e dati fiscali.'],
+['Come segno un lavoro interno della ditta?','Nel ticket metti la spunta «🏠 Lavoro interno». Se detti il ticket a voce basta dire il nome della ditta (es. «Lumianetwork») o «lavoro interno»: l\'app non lo tratta come un cliente e non chiede per quale cliente è.'],
 ['Come apro la navigazione verso il cliente?','Nel ticket scrivi l\'indirizzo nel campo «📍 Indirizzo dell\'intervento» (se crei il ticket da un preventivo è già compilato con la sede esecutiva o la sede legale del cliente). Aprendo il ticket trovi il tasto «🧭 Naviga»: sul telefono apre Google Maps (o il browser) già pronto per la navigazione.'],
 ['Come aggiungo le foto a un ticket?','Apri il ticket e tocca «📷 Aggiungi foto»: puoi scattare o scegliere più foto dalla galleria. L\'app le rimpicciolisce (circa 300 KB l\'una) e le salva nel Google Drive della ditta, cartella «Timbra foto», con una cartella per ogni ticket: non occupano spazio nel database. Senza internet restano sul telefono e partono da sole quando torna la rete. Tocca una miniatura per vederla grande, ✕ per eliminarla. Il collegamento a Google Drive lo fa una volta il Proprietario da Team → «📷 Foto su Drive».'],
 ['Come creo un ticket da WhatsApp?','Su Android, con l\'app installata: in WhatsApp tieni premuto un vocale, tocca ⋮ → Condividi (o Inoltra → Condividi) e scegli «Presenze». Si apre «Nuovo ticket» con il vocale allegato e già trascritto in testo: controlla, scegli urgenza e scadenza e salva. Per un messaggio scritto usa Condividi allo stesso modo, oppure copia e incolla il testo in un nuovo ticket. Da iPhone salva il vocale nei File e allegalo dal campo «Vocale» del ticket.'],
@@ -277,9 +280,9 @@ function render(){if(!uid)return;syncPunchNote();autoRead();role=S.staff[uid]?.r
  $('#who').textContent=nm(uid);{const un=myN().filter(n=>!n.read).length;$('#bell').textContent='🔔'+(un?' '+un:'')}{const L=$('#logo'),lg=cf().logo;if(lg){if(L.getAttribute('src')!==lg)L.src=lg;L.hidden=false}else{L.hidden=true;L.removeAttribute('src')}$('header h1').textContent=(lg?'':'⏱️ ')+(cf().name||'Presenze & Ticket Pro');document.title=cf().name?cf().name+' · Presenze':'Presenze & Ticket Pro'}$('#role').textContent={super:'Proprietario',admin:'Admin',user:'Utente'}[role];
  const tabs=[['oggi','⏱️','Oggi'],['cal','📅','Calendario'],['req','📝','Richieste'],['tix','🎫','Ticket'],['rep','📊','Report'],...(isA()?[['team','👥','Team']]:[])];
  const pend=Object.values(S.reqs).filter(q=>q.status==='pending').length;
- $('#nav').replaceChildren(...tabs.map(([k,i,l])=>E('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;S.sel=null;render()}},E('span',{},i),l,k==='req'&&isA()&&pend?E('i',{},pend):null)));
- if(S.tab==='team'&&!isA())S.tab='oggi';
- $('#v').classList.toggle('wide',S.tab==='tix'&&(S.tv||tvDef())==='mese');$('#v').replaceChildren({oggi:vOggi,cal:vCal,req:vReq,tix:vTix,rep:vRep,team:vTeam}[S.tab]());scrollTo(0,y)}
+ $('#nav').replaceChildren(...tabs.map(([k,i,l])=>E('button',{class:S.tab===k||(k==='tix'&&S.tab==='cli')?'on':'',onclick:()=>{S.tab=k;S.sel=null;render()}},E('span',{},i),l,k==='req'&&isA()&&pend?E('i',{},pend):null)));
+ if((S.tab==='team'||S.tab==='cli')&&!isA())S.tab='oggi';
+ $('#v').classList.toggle('wide',S.tab==='tix'&&(S.tv||tvDef())==='mese');$('#v').replaceChildren({oggi:vOggi,cal:vCal,req:vReq,tix:vTix,rep:vRep,team:vTeam,cli:vCli}[S.tab]());scrollTo(0,y)}
 
 /* completamento del ticket: materiale usato (dal listino o a mano, con seriali), ore di lavoro, note e link alla pagina OneNote (campo rep).
    matPrev = materiale previsto, copiato dal preventivo quando il ticket nasce da un preventivo accettato. */
@@ -321,6 +324,47 @@ async function cliHist(nome){const k=cliKey(nome),l=Object.values(S.tix).filter(
   ...l.map(t=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:8px 10px',onclick:()=>tixDetail(t)},E('b',{},t.title),E('div',{class:'mu'},[t.due?fmtD(t.due):'senza data',{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status,t.rep?.min?fmtMin(+t.rep.min):''].filter(Boolean).join(' · ')))),
   pv.length?E('h3',{style:'margin-top:12px'},'📄 Preventivi'):null,...pv.map(q=>E('div',{class:'mu',style:'margin:4px 0'},'n. '+(q.numero||'—')+' del '+(q.data?fmtD(q.data):'—')+' · '+(ST2[q.stato]||'Bozza')+(q.oggetto?' · '+q.oggetto:'')))),
   [E('button',{class:'btn',onclick:close},'Chiudi')])}
+/* pagina Clienti (Proprietario e Admin): l'archivio clienti dei preventivi (prev/clienti) più i clienti scritti nei ticket
+   che non ci sono ancora («da completare»). Tipo: privato, azienda o reseller. Si salva nello stesso archivio,
+   così i preventivi trovano già indirizzo e dati fiscali. */
+const CTIPI=[['privato','👤 Privato','👤 Privati'],['azienda','🏢 Azienda','🏢 Aziende'],['reseller','🤝 Reseller','🤝 Reseller']],ctN=k=>(CTIPI.find(x=>x[0]===k)||[])[1];
+async function cliAll(){let a=[];try{const v=(await db.doc('prev/clienti').get()).data()?.v;a=(Array.isArray(v)?v:[]).filter(c=>cliKey(c?.nome))}catch(e){}
+ const m=new Map(a.map(c=>[cliKey(c.nome),{...c}])),n={};
+ Object.values(S.tix).forEach(t=>{const k=cliKey(t.cliente?.nome);if(!k||isInt(k))return;n[k]=(n[k]||0)+1;if(!m.has(k))m.set(k,{nome:t.cliente.nome.replace(/\s+/g,' ').trim(),email:t.cliente.email||'',esecutiva:t.addr||'',nuovo:true})});
+ return[...m.values()].map(c=>({...c,nt:n[cliKey(c.nome)]||0})).sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'it',{sensitivity:'base'}))}
+const cliTodo=c=>c.nuovo||!ctN(c.tipo);
+function vCli(){if(!S.cli){S.cli={l:null};cliAll().then(l=>{if(S.cli){S.cli.l=l;if(S.tab==='cli')render()}})}
+ const l=S.cli.l,f=S.cliF||'tutti',q=E('input',{type:'search',placeholder:'🔎 Cerca per nome, città, telefono…',value:S.cliQ||'',style:'width:100%'}),box=E('div',{});
+ const cnt=k=>!l?0:k==='tutti'?l.length:k==='todo'?l.filter(cliTodo).length:l.filter(c=>c.tipo===k).length;
+ const tabs=E('div',{class:'row',style:'flex-wrap:wrap;margin:8px 0'},...[['tutti','Tutti'],...CTIPI.map(x=>[x[0],x[2]]),['todo','⚠️ Da completare']].map(([k,lb])=>E('button',{class:'btn sm'+(f===k?'':' gh'),onclick:()=>{S.cliF=k;render()}},lb+' ('+cnt(k)+')')));
+ const draw=()=>{if(!l)return box.replaceChildren(E('p',{class:'mu'},'⏳ Carico i clienti…'));const w=cmpN(q.value);
+  const v=l.filter(c=>(f==='tutti'||(f==='todo'?cliTodo(c):c.tipo===f))&&(!w||cmpN([c.nome,c.legale,c.esecutiva,c.tel,c.email,c.piva,c.ref].join(' ')).includes(w)));
+  box.replaceChildren(...(v.length?v.map(c=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:10px 12px',onclick:()=>cliEdit(c)},
+   E('div',{class:'row sp'},E('b',{},c.nome),E('span',{class:'mu'},cliTodo(c)?'⚠️ Da completare':ctN(c.tipo))),
+   cliAddr(c)?E('div',{class:'mu'},'📍 '+cliAddr(c)):null,
+   E('div',{class:'mu'},[c.tel?'📞 '+c.tel:'',c.email?'✉️ '+c.email:'',c.nt?'🎫 '+c.nt+' ticket':''].filter(Boolean).join(' · ')||'Nessun contatto'))):[E('p',{class:'mu'},l.length?'Nessun cliente trovato.':'Nessun cliente ancora: si aggiungono da soli quando li scrivi in un ticket o in un preventivo.')]))};
+ q.addEventListener('input',()=>{S.cliQ=q.value;draw()});draw();
+ return E('div',{},E('div',{class:'row sp'},E('h2',{},'👥 Clienti'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tab='tix';render()}},'← Ticket'),E('button',{class:'btn sm',onclick:()=>cliEdit({nome:'',tipo:''},true)},'+ Nuovo cliente'))),tabs,q,box)}
+function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',{type:ty||'text',value:c[k]||'',placeholder:ph||''}),E('label',{class:'f'},E('span',{},lb),F[k]));
+ const tp=E('select',{},opts([['','— scegli —'],...CTIPI.map(x=>[x[0],x[1]])],ctN(c.tipo)?c.tipo:(!isNew&&c.piva?'azienda':''))),nl=E('span',{});
+ const rows={nome:inp('nome','',''),piva:inp('piva','Partita IVA','11 cifre'),cf:inp('cf','Codice fiscale',''),legale:inp('legale','Indirizzo (via, numero, città)','Es. Via Roma 1, Pavia'),cap:inp('cap','CAP',''),prov:inp('prov','Provincia','Es. PV'),
+  esecutiva:inp('esecutiva','Indirizzo per gli interventi (se diverso)','Es. Via Po 5, Voghera'),ref:inp('ref','Referente',''),tel:inp('tel','Telefono','','tel'),email:inp('email','Email','','email'),sdi:inp('sdi','Codice SDI o PEC','')};
+ rows.nome.firstChild.replaceWith(nl);
+ const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'')};tp.addEventListener('change',upd);upd();
+ modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),...Object.values(rows)),
+  [!isNew&&c.nt?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew&&!c.nuovo?E('button',{class:'btn gh er',onclick:()=>ask('Togliere «'+o+'» dall\'elenco clienti? I suoi ticket e preventivi restano.',()=>cliPut(o,null))},'Elimina'):null,cancel(),
+   E('button',{class:'btn',onclick:async ev=>{const v={};for(const k in F)v[k]=F[k].value.replace(/\s+/g,' ').trim();v.prov=v.prov.toUpperCase();
+    if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value)return toast('Scegli se è privato, azienda o reseller');
+    if(isInt(v.nome))return toast('È la tua ditta: per i lavori interni usa la spunta «🏠 Lavoro interno» nel ticket');
+    if(v.piva&&tp.value!=='privato'&&v.piva.replace(/\D/g,'').length!==11&&!confirm('La partita IVA italiana ha 11 cifre. Salvo lo stesso?'))return;
+    if(tp.value==='privato'){v.piva='';v.ref='';v.sdi=''}
+    ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v}))toast('Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
+/* scrive un cliente nell'archivio (rilegge prima, così non cancella le modifiche fatte nel frattempo dai preventivi). val=null lo toglie */
+async function cliPut(old,val){const r=db.doc('prev/clienti');let a;try{const v=(await r.get()).data()?.v;a=Array.isArray(v)?v.slice():[]}catch(e){err(e);return false}
+ const ko=cliKey(old),i=ko?a.findIndex(x=>cliKey(x?.nome)===ko):-1;
+ if(val&&a.some((x,j)=>j!==i&&cliKey(x?.nome)===cliKey(val.nome))){toast('Esiste già un cliente con questo nome');return false}
+ if(!val){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]={...a[i],...val};else a.push(val);
+ if(!await run(r.set({v:a})))return false;close();S.cli=null;render();return true}
 /* all'uscita il lavoro in corso sui ticket va in pausa da solo (il ticket può durare più giorni);
    all'entrata del giorno dopo l'app chiede se riprenderlo */
 async function clkPauseAll(){const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]?.on);for(const t of l){try{await db.doc('tix/'+t.id).update({clk_do:'pause'})}catch(e){}}
