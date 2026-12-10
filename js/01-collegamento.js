@@ -61,6 +61,7 @@ function bar(){if(!document.body)return;let b=document.getElementById('offbar');
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',bar):bar();
 addEventListener('online',()=>flush());
 const db={doc:p=>{const[c,id]=p.split('/');return MAPS[c]?tdr(c,id):dr(c,id)},collection:c=>{const T=MAPS[c];return{doc:id=>T?tdr(c,id):dr(c,id||rid()),
+ list:async()=>T?[]:ck(await sb.from('docs').select('id,data').eq('coll',c)).map(x=>({...x.data,id:x.id})),
  add:async v=>{if(T)throw new Error('Operazione non consentita');const id=rid();await dr(c,id).set(v);return dr(c,id)},
  onSnapshot:(f,e)=>{const run=async()=>{try{let ds,live=true;try{ds=T?ck(await sb.from(T.t).select('*')).map(r=>sd(r.id,toDoc(r,T.m))):ck(await sb.from('docs').select('id,data').eq('coll',c)).map(x=>sd(x.id,x.data))}catch(x){if(!x.net)throw x;live=false;ds=fromCopy(c)}const have=new Set(ds.map(x=>x.id));
    if(c==='staff')try{ck(await sb.rpc('team_list')).forEach(r=>{if(!have.has(r.id))ds.push(sd(r.id,{name:r.name,role:'user',active:r.active,joined:true,dir:true}))})}catch(_){}

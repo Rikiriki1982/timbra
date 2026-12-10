@@ -23,7 +23,7 @@ function applyStato(id,s,extra){
   const a=archive.find(x=>x.id===id);
   if(a){setStato(a,s,extra);a.aggiornato=nowIso();store.set("archivio",archive)}
   if(q.id===id){setStato(q,s,extra);store.set("bozza",q);fillStato()}
-  if(!$("#v-archive").hidden)renderArchive()}
+  if(!$("#v-archive").hidden)renderArchive();richiamoInfo()}
 function fillStato(){
   const sel=$("#q_stato");if(!sel)return;sel.value=STATI[q.stato]?q.stato:"bozza";
   const st=statoOf(q),sc=scadenzaOf(q),last=(q.statoStoria||[]).slice(-1)[0];let t="";
@@ -138,7 +138,7 @@ $("#bMail").onclick=async()=>{
 /* --- archivio aggiornato con i preventivi e gli stati cambiati da altri admin --- */
 let arcT=0;
 async function reloadArchive(){if(!store.reloadArchive||Date.now()-arcT<20000)return;arcT=Date.now();
-  try{archive=await store.reloadArchive();if(!$("#v-archive").hidden)renderArchive()}catch(e){console.warn(e)}}
+  try{archive=await store.reloadArchive();richiamoInfo();if(!$("#v-archive").hidden)renderArchive()}catch(e){console.warn(e)}}
 
 /* --- storico modifiche (tabella prev_log, scritta dal database) --- */
 const FL={numero:"Numero",data:"Data",validita:"Validità (giorni)",rev:"Revisione",oggetto:"Oggetto",stato:"Stato",tipo:"Tipo",righe:"Riga",conn:"Servizio",voip:"Tariffa VoIP",
@@ -198,4 +198,4 @@ $("#logList").addEventListener("click",e=>{const b=e.target.closest("[data-rest]
   if(archive.some(a=>a.id===d.id))return toast("Questo preventivo è già nell'archivio");
   confirmBox(`Recuperare il preventivo ${esc(d.numero||"")}? Torna nell'archivio senza le immagini.`,()=>{normalize(d);d.salvato=true;d.aggiornato=nowIso();archive.unshift(d);store.set("archivio",archive);toast("Preventivo "+d.numero+" recuperato: lo trovi nell'Archivio")})});
 
-fillCompany();fillForm();
+fillCompany();fillForm();richiamoInfo();

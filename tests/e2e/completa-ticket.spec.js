@@ -71,6 +71,8 @@ test.describe('dal listino e dal preventivo',()=>{
     await art.nth(1).dispatchEvent('change');
     await expect(md.getByPlaceholder('Q.tà').nth(1)).toHaveValue('1');
     await md.getByRole('button',{name:'✓ Completa'}).click();
+    await expect(md).toContainText('Non hai scritto le ore di lavoro');            // 0 ore: l'app chiede conferma
+    await md.getByRole('button',{name:'✓ Completa'}).click();
     const tix=()=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.id==='t2').data);
     await expect.poll(async()=>(await tix()).status).toBe('Fatto');
     expect((await tix()).rep.mat).toEqual([{d:'SW8 - Switch 8 porte',q:'2',sn:'SN111, SN222',c:'SW8'},{d:'CV5 - Cavo di rete 5 m',q:'1',c:'CV5'}]);

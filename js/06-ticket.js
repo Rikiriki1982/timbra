@@ -10,7 +10,7 @@ function tCls(t){if(t.status==='Fatto')return'done';if(!t.due)return'none';const
 const tSort=(a,b)=>((a.due||'9')+(a.time||'99:99')).localeCompare((b.due||'9')+(b.time||'99:99'))||PRK.indexOf(a.prio||'normale')-PRK.indexOf(b.prio||'normale')||(a.created||0)-(b.created||0);
 let tVis=[];
 function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id);const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),
-  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
+  meta=[t.due&&!o.noDate?fmtD(t.due)+(t.time?' '+t.time:''):t.due?'':'Senza data',t.cliente?.nome?'🏢 '+t.cliente.nome:'',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixDetail(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
@@ -24,6 +24,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
  modal(t.title,E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
    t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,
+   t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
    ln('Scadenza',t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
    ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
@@ -35,14 +36,14 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{})})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
-const TXF={title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
+const TXF={cliente:'Cliente',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
  TXS={Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'};
 function txv(k,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return'—';
  if(k==='status')return TXS[v]||v;if(k==='prio')return(PR[v]||[v])[0];if(k==='due')return fmtD(v);
  if(k==='dur')return v>=60?(Math.floor(v/60)+' h'+(v%60?' '+v%60+' min':'')):v+' min';if(k==='rem')return+v?(v>=1440?'1 giorno':v>=60?(v/60)+' ore':v+' min')+' prima':'nessuno';
  if(k==='assignees')return[].concat(v).map(nm).join(', ');if(k==='uid')return nm(v);if(k==='gnames')return[].concat(v).join(', ');
  if(k==='photo')return v==='[nuova foto]'?'nuova foto':'foto';if(k==='audio')return'vocale';if(k==='desc'){v=String(v);return v.length>80?v.slice(0,80)+'…':v}
- if(k==='clk')return clkTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:JSON.stringify(v));return String(v)}
+ if(k==='clk')return clkTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
 function txLines(r){const c=r.changes||{};
  if(r.action==='update')return Object.keys(c).filter(k=>TXF[k]&&Array.isArray(c[k])).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k][0])+'  ⇒  '+txv(k,c[k][1])));
  return['status','prio','due','assignees','gnames','photo','audio'].filter(k=>c[k]!=null&&c[k]!==''&&!(Array.isArray(c[k])&&!c[k].length)&&!(k==='status'&&r.action==='insert'&&c[k]==='Fare')).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k])))}
@@ -214,6 +215,8 @@ const FAQ=[
 ['Come installo l\'app?','Tocca «Installa» nella barra in alto. Su Android compare la richiesta del browser; su iPhone usa Condividi → Aggiungi alla schermata Home.'],
 ['Come leggo la pagina Ticket?','Quattro viste: «La mia giornata» (appuntamenti di oggi, scaduti e prossimi), Settimana, Mese e Tutti. Lo sfondo indica la scadenza (rosso scaduto, arancione oggi, giallo entro 3 giorni, azzurro entro 7, verde fatto); la barra a sinistra e l\'etichetta indicano l\'urgenza. Tocca un ticket per vedere i dettagli, la data di inserimento e le azioni; con ✓ lo segni subito come fatto.'],
 ['Cosa sono i ticket?','Attività con titolo, scadenza, ora, foto e promemoria. Un amministratore può assegnarli a una o più persone e a gruppi; chi li riceve ne vede e cambia lo stato (Da fare, In attesa, Fatto) e riceve una notifica.'],
+['Il cronometro del ticket si ferma quando esco?','Sì. Un lavoro può durare tutto il giorno o più giorni: quando timbri l\'uscita, il tuo cronometro sui ticket in corso va in pausa da solo, e le ore fatte restano. Il giorno dopo, quando timbri l\'entrata, l\'app ti chiede se vuoi riprendere il lavoro con «▶ Riprendi».'],
+['Come vedo tutti gli interventi di un cliente?','Nel ticket scegli il cliente nel campo «🏢 Cliente» (Proprietario e Admin lo trovano già nell\'archivio dei preventivi, e l\'indirizzo si compila da solo). Poi, aprendo il ticket, premi «📂 Storico del cliente»: vedi tutti i suoi interventi con le ore di lavoro e, per Proprietario e Admin, i suoi preventivi.'],
 ['Come creo un ticket parlando?','Nella pagina Ticket premi «🎤 Detta», poi «Inizia a parlare» e racconta il lavoro come a un collega (cosa, cliente, dove, quando, a chi). Premi «Ho finito»: l\'app compila da sola i campi e in una sola schermata ti mostra tutti quelli che mancano. Detti tutto in una volta («🎤 Detta quello che manca») o lo scrivi, poi premi «💾 Salva». Se non ti servono premi «⏭ Salta tutte e salva». «✏️ Correggi» apre il modulo completo.'],
 ['Come apro la navigazione verso il cliente?','Nel ticket scrivi l\'indirizzo nel campo «📍 Indirizzo dell\'intervento» (se crei il ticket da un preventivo è già compilato con la sede esecutiva o la sede legale del cliente). Aprendo il ticket trovi il tasto «🧭 Naviga»: sul telefono apre Google Maps (o il browser) già pronto per la navigazione.'],
 ['Come creo un ticket da WhatsApp?','Su Android, con l\'app installata: in WhatsApp tieni premuto un vocale, tocca ⋮ → Condividi (o Inoltra → Condividi) e scegli «Presenze». Si apre «Nuovo ticket» con il vocale allegato e già trascritto in testo: controlla, scegli urgenza e scadenza e salva. Per un messaggio scritto usa Condividi allo stesso modo, oppure copia e incolla il testo in un nuovo ticket. Da iPhone salva il vocale nei File e allegalo dal campo «Vocale» del ticket.'],
@@ -265,7 +268,11 @@ function notifPanel(){const l=myN(),un=l.filter(n=>!n.read).length,box=E('div',{
    pend&&q.type==='modifica'?E('div',{class:'mu'},qd(q).slice(3)+(q.note?' · '+q.note:'')):(pend&&q.note?E('div',{class:'mu'},q.note):null),
    E('div',{class:'row',style:'margin-top:8px'},pend?[E('button',{class:'btn ok sm',onclick:async()=>{await decide(q,'approved');again()}},'✔ Approva'),E('button',{class:'btn er sm',onclick:async()=>{await decide(q,'rejected');again()}},'✖ Rifiuta')]:null,n.kind==='ticket'?E('button',{class:'btn sm',onclick:async()=>{await run(db.doc('notifs/'+n.id).update({read:true}));S.tab='tix';close();render()}},'🎫 Apri i ticket'):null,!n.read?E('button',{class:'btn gh sm',onclick:async()=>{await run(db.doc('notifs/'+n.id).update({read:true}));again()}},'Segna letta'):null)))});
  modal('🔔 Notifiche'+(un?' ('+un+' da leggere)':''),l.length?box:E('p',{class:'mu'},'Nessuna notifica.'),[un?E('button',{class:'btn gh',onclick:async()=>{for(const n of l.filter(x=>!x.read))await db.doc('notifs/'+n.id).update({read:true}).catch(()=>{});again()}},'Segna tutte lette'):null,E('button',{class:'btn',onclick:close},'Chiudi')])}
-function render(){if(!uid)return;syncPunchNote();role=owner?'super':S.staff[uid]?.role||'user';const y=scrollY;
+/* notifiche lette da sole: quelle dei ticket quando apri la pagina Ticket, le risposte alle richieste quando apri Richieste,
+   e tutte quelle più vecchie di 7 giorni (così il numero sulla campanella conta solo le cose nuove) */
+const autoReadDone=new Set();function autoRead(){if(typeof navigator!=='undefined'&&!navigator.onLine)return;const old=Date.now()-7*864e5;
+ for(const n of Object.values(S.notifs||{}))if(n.to===uid&&!n.read&&!autoReadDone.has(n.id)&&((n.kind==='ticket'&&S.tab==='tix')||(n.kind==='decision'&&S.tab==='req')||(+n.created||0)<old)){autoReadDone.add(n.id);db.doc('notifs/'+n.id).update({read:true}).catch(()=>autoReadDone.delete(n.id))}}
+function render(){if(!uid)return;syncPunchNote();autoRead();role=owner?'super':S.staff[uid]?.role||'user';const y=scrollY;
  $('#who').textContent=nm(uid);{const un=myN().filter(n=>!n.read).length;$('#bell').textContent='🔔'+(un?' '+un:'')}{const L=$('#logo'),lg=cf().logo;if(lg){if(L.getAttribute('src')!==lg)L.src=lg;L.hidden=false}else{L.hidden=true;L.removeAttribute('src')}$('header h1').textContent=(lg?'':'⏱️ ')+(cf().name||'Presenze & Ticket Pro');document.title=cf().name?cf().name+' · Presenze':'Presenze & Ticket Pro'}$('#role').textContent={super:'Proprietario',admin:'Admin',user:'Utente'}[role];
  const tabs=[['oggi','⏱️','Oggi'],['cal','📅','Calendario'],['req','📝','Richieste'],['tix','🎫','Ticket'],['rep','📊','Report'],...(isA()?[['team','👥','Team']]:[])];
  const pend=Object.values(S.reqs).filter(q=>q.status==='pending').length;
@@ -305,6 +312,22 @@ async function clkDo(t,a){let f;try{await db.doc('tix/'+t.id).update({clk_do:a})
  if(!f)return close();const x={...f,id:t.id},c=x.clk?.[uid];if(a==='start'&&c?.on){const d=Date.now()-c.on;CLK_SK=Math.abs(d)<1e4?0:d}
  toast({start:'▶ Lavoro avviato',pause:'⏸ Lavoro in pausa',stop:'⏹ Lavoro finito: '+fmtMin(Math.round(clkMs(c)/60000))}[a]);
  if(a==='stop'&&x.status!=='Fatto'&&canRep(x))return doneModal(x);tixDetail(x)}
+/* storico del cliente: tutti i ticket collegati allo stesso cliente e (per Proprietario e Admin) i suoi preventivi */
+async function cliHist(nome){const k=cliKey(nome),l=Object.values(S.tix).filter(t=>cliKey(t.cliente?.nome)===k).sort((a,b)=>(b.due||'').localeCompare(a.due||'')||(b.created||0)-(a.created||0));
+ let pv=[];const pc=db.collection('prevq');if(isA()&&pc.list)try{pv=(await pc.list()).filter(q=>cliKey(q?.cliente?.nome)===k).sort((a,b)=>(b.data||'').localeCompare(a.data||''))}catch(e){}
+ const ore=l.reduce((s,t)=>s+(+t.rep?.min||0),0),ST2={bozza:'Bozza',inviato:'Inviato',accettato:'Accettato',rifiutato:'Rifiutato'};
+ modal('📂 '+nome.trim(),E('div',{},E('p',{class:'mu'},l.length+(l.length===1?' intervento':' interventi')+(ore?' · '+fmtMin(ore)+' di lavoro registrate':'')),
+  ...l.map(t=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:8px 10px',onclick:()=>tixDetail(t)},E('b',{},t.title),E('div',{class:'mu'},[t.due?fmtD(t.due):'senza data',{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status,t.rep?.min?fmtMin(+t.rep.min):''].filter(Boolean).join(' · ')))),
+  pv.length?E('h3',{style:'margin-top:12px'},'📄 Preventivi'):null,...pv.map(q=>E('div',{class:'mu',style:'margin:4px 0'},'n. '+(q.numero||'—')+' del '+(q.data?fmtD(q.data):'—')+' · '+(ST2[q.stato]||'Bozza')+(q.oggetto?' · '+q.oggetto:'')))),
+  [E('button',{class:'btn',onclick:close},'Chiudi')])}
+/* all'uscita il lavoro in corso sui ticket va in pausa da solo (il ticket può durare più giorni);
+   all'entrata del giorno dopo l'app chiede se riprenderlo */
+async function clkPauseAll(){const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]?.on);for(const t of l){try{await db.doc('tix/'+t.id).update({clk_do:'pause'})}catch(e){}}
+ if(l.length)setTimeout(()=>toast('⏸ Lavoro in pausa fino a domani: '+l.map(t=>t.title).join(', ')),1600);return l.length}
+function clkResume(){if($('#ov')||seen('riprendi'))return;const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]&&!t.clk[uid].on&&!t.clk[uid].end).sort(tSort);if(!l.length)return;seen('riprendi',1);
+ modal('⏸ Lavori in pausa',E('div',{},E('p',{},l.length>1?'Questi lavori sono in pausa. Vuoi riprenderne uno?':'Questo lavoro è in pausa. Vuoi riprenderlo?'),
+  ...l.map(t=>E('div',{class:'row',style:'align-items:center;margin:6px 0'},E('span',{style:'flex:1'},E('b',{},t.title),E('span',{class:'mu'},' · fatto finora '+fmtMin(Math.round(clkMs(t.clk[uid])/60000)))),E('button',{class:'btn ok sm',onclick:()=>{close();clkDo(t,'start')}},'▶ Riprendi')))),
+  [E('button',{class:'btn gh',onclick:close},'Più tardi')])}
 function clkCard(t){const cs=t.clk||{},me=cs[uid],open=t.status!=='Fatto'&&canRep(t),oth=Object.keys(cs).filter(k=>k!==uid);
  if(!open&&!Object.keys(cs).length)return null;
  const live=[],sp=(c,f)=>{const e=E('b',{style:'font-variant-numeric:tabular-nums'},f(c));if(c?.on)live.push(()=>e.textContent=f(c));return e},
@@ -333,9 +356,11 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
  msg=E('p',{style:'color:#e00018;margin:0'}),
  start=(r.mat||[]).length?r.mat:(t.matPrev||[]).length?t.matPrev:[{}];
  start.forEach(addRow);
+ let zero0=false;
  const save=()=>{const h=+hh.value||0,m=+mm.value||0,min=h*60+m,link=ln.value.trim();
   if(h<0||m<0||m>59||h>999||!Number.isInteger(h)||!Number.isInteger(m)){msg.textContent='Controlla le ore di lavoro.';return}
   if(link&&!okLink(link)){msg.textContent='Il link della pagina OneNote deve iniziare con https://';return}
+  if(!min&&!zero0){zero0=true;msg.textContent='Non hai scritto le ore di lavoro. Se è giusto così (per esempio un sopralluogo veloce) premi di nuovo.';hh.focus();return}
   const mat=[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
    u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now()}};
   if(!done){u.status='Fatto';u.doneAt=Date.now()}

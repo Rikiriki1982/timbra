@@ -29,7 +29,9 @@ function chgModal(dt){const d=S.days[uid+'_'+dt]||{},cr=P('canRequest'),RG=['fer
   [cancel(),E('button',{class:'btn',onclick:()=>{const v=ty.value,range=RG.includes(v);if(!a.value)return toast('Scegli il giorno');if(range&&b.value<a.value)return toast('La data finale non può essere prima di quella iniziale');
    if(v==='work'){if(!ein.value||!eout.value)return toast('Inserisci entrata e uscita');if(mn(eout.value)<=mn(ein.value))return toast('L\'uscita deve essere dopo l\'entrata')}
    const doc={uid,by:uid,type:'modifica',as:v,from:a.value,to:range?b.value:a.value,note:no.value,status:'pending',created:Date.now(),...(v==='work'?{in:ein.value,out:eout.value,pause:+pa.value}:v==='off'?{off:true}:v==='permesso'?{hours:+h.value}:{})};
-   run(db.collection('reqs').add(doc));close();toast('Richiesta inviata: attende l\'approvazione')}},'Invia richiesta')])}
+   // c'è già una correzione in attesa per lo stesso giorno: si sostituisce, così l'amministratore non ne trova due
+   const old=Object.values(S.reqs).filter(q=>q.uid===uid&&q.type==='modifica'&&q.status==='pending'&&q.from===doc.from),send=()=>{run((async()=>{for(const q of old)await db.doc('reqs/'+q.id).delete();await db.collection('reqs').add(doc)})());close();toast(old.length?'Richiesta aggiornata: attende l\'approvazione':'Richiesta inviata: attende l\'approvazione')};
+   if(old.length)return ask('Hai già chiesto una correzione per il '+new Date(doc.from+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})+qd(old[0])+', ancora in attesa. Vuoi sostituirla con questa?',send,'Sostituisci');send()}},'Invia richiesta')])}
 function vCal(){const u=S.sel||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate(),g=E('div',{class:'cal'});
  ['L','M','M','G','V','S','D'].forEach(x=>g.append(E('b',{},x)));for(let i=0;i<first;i++)g.append(E('i'));
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,mo,i)),d=S.days[u+'_'+dt],c=E('div',{class:'cell'+(dt===S.day?' on':'')+(dt===today()?' today':''),onclick:()=>{S.day=dt;render()}},E('span',{},i));const hn=holName(dt);if(hn)c.append(E('em',{class:'hol',title:hn},'Festa'));else if(!sch(u,dt))c.classList.add('off');
@@ -45,6 +47,8 @@ function vCal(){const u=S.sel||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),first=(
 function vReq(){const l=Object.values(S.reqs).filter(q=>isA()||q.uid===uid).sort((a,b)=>b.created-a.created);
  return E('div',{},E('div',{class:'row sp'},E('h2',{},'Ferie, permessi e malattia'),E('button',{class:'btn sm',onclick:()=>reqModal()},'+ Nuova')),
   isA()?null:balCard(uid,'Il tuo saldo ferie e permessi'),
+  (()=>{const pm=l.filter(q=>q.type==='modifica'&&q.status==='pending');return isA()&&pm.length>1?E('div',{class:'card row sp',style:'align-items:center'},E('span',{},'📝 '+pm.length+' correzioni di presenza in attesa'),
+   E('button',{class:'btn ok sm',onclick:()=>ask('Approvare tutte le '+pm.length+' correzioni di presenza in attesa? Ferie e permessi restano da approvare una per una.',async()=>{for(const q of [...pm].sort((a,b)=>a.created-b.created))await decide(q,'approved');toast(pm.length+' correzioni approvate')},'✔ Approva tutte')},'✔ Approva tutte le correzioni')):null})(),
   ...l.map(q=>E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},(isA()?nm(q.uid)+' · ':'')+TL[q.type]),E('span',{class:'tag '+q.status},ST[q.status])),
    E('div',{class:'mu'},q.from===q.to?q.from:q.from+' → '+q.to,q.type==='permesso'?pDesc(q):q.type==='modifica'?qd(q):'',q.type==='ferie'||q.type==='permesso'?' · totale '+f1(reqH(q))+' h':''),
    isA()&&q.status==='pending'&&(q.type==='ferie'||q.type==='permesso')&&hasBal(q.uid)?(()=>{const b=bal(q.uid)[q.type],r=b.left-b.pend;return E('div',{class:'mu',style:r<0?'color:var(--er)':''},(r<0?'⚠️ ':'')+'Residuo '+(q.type==='ferie'?'ferie':'permessi')+' dopo le richieste in attesa: '+f1(r)+' h')})():null,q.note?E('div',{},q.note):null,

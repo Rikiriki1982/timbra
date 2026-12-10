@@ -73,12 +73,18 @@ function saveQuote(silent){
   if(q.cliente.nome){const cl=store.get("clienti",[]);const j=cl.findIndex(c=>c.nome.toLowerCase()===q.cliente.nome.toLowerCase());if(j>=0)cl[j]=Object.assign({},q.cliente);else cl.push(Object.assign({},q.cliente));store.set("clienti",cl);refreshClientList()}
   if(store.set("archivio",archive)){store.set("bozza",q);if(!silent)toast("Preventivo "+q.numero+" salvato")}
 }
+/* preventivi inviati da più di 7 giorni e ancora senza risposta: da richiamare */
+const RICH_GG=7;
+function inviatoAt(a){const h=(a.statoStoria||[]).filter(x=>x.s==="inviato").map(x=>x.at),t=[...h,a.inviato&&a.inviato.at].filter(Boolean).map(x=>new Date(x).getTime()).filter(x=>!isNaN(x));return t.length?Math.max(...t):0}
+function daRichiamare(a){const t=inviatoAt(a);return statoOf(a)==="inviato"&&t>0&&Date.now()-t>RICH_GG*864e5}
+function richiamoInfo(){const n=archive.filter(daRichiamare).length,b=$('[data-v="archive"]');if(b)b.textContent="Archivio"+(n?" · 📞 "+n:"");return n}
 function renderArchive(){
   const s=$("#arcSearch").value.toLowerCase();
   const ft=($("#arcTipo")||{}).value||"",fs=($("#arcStato")||{}).value||"";
-  const l=archive.filter(a=>(!s||(a.numero+" "+a.cliente.nome+" "+a.oggetto).toLowerCase().includes(s))&&(!ft||(a.tipo||"lavoro")===ft)&&(!fs||statoOf(a)===fs));
+  const l=archive.filter(a=>(!s||(a.numero+" "+a.cliente.nome+" "+a.oggetto).toLowerCase().includes(s))&&(!ft||(a.tipo||"lavoro")===ft)&&(!fs||(fs==="richiamare"?daRichiamare(a):statoOf(a)===fs)));
+  const nr=richiamoInfo(),rb=$("#arcRich");if(rb){rb.innerHTML=nr&&fs!=="richiamare"?`<div class="rich">📞 <span>${nr===1?"1 preventivo inviato da più di "+RICH_GG+" giorni è":nr+" preventivi inviati da più di "+RICH_GG+" giorni sono"} ancora senza risposta: richiama il cliente.</span><button class="btn small" id="arcRichShow">Mostra</button></div>`:"";const sb=$("#arcRichShow");if(sb)sb.onclick=()=>{$("#arcStato").value="richiamare";renderArchive()}}
   $("#arcTable").innerHTML=`<tr><th>Numero</th><th>Data</th><th>Stato</th><th>Cliente</th><th>Oggetto</th><th class="num">Totale</th><th></th></tr>`+
-   (l.length?l.map(a=>`<tr data-id="${a.id}"><td style="font-family:var(--mono)">${esc(a.numero)}</td><td>${fmtDate(a.data)}</td><td>${statoBadge(a)}${a.ticket?' <span title="Ticket creato">🎫</span>':""}</td><td>${esc(a.cliente.nome)}</td><td><span class="tbadge ${a.tipo==="conn"?"conn":"lav"}">${a.tipo==="conn"?"🌐 Connessione":"🔧 Lavoro"}</span> ${esc(a.oggetto).slice(0,70)}</td><td class="num">${a.tipo==="conn"?(c=>eur.format(c.una)+" una tantum<br>"+eur.format(c.can)+" /mese")(calcConn(a)):eur.format(calc(a).tot)}</td>
+   (l.length?l.map(a=>`<tr data-id="${a.id}"><td style="font-family:var(--mono)">${esc(a.numero)}</td><td>${fmtDate(a.data)}</td><td>${statoBadge(a)}${daRichiamare(a)?` <span class="sbadge richiama" title="Inviato il ${fmtDate(new Date(inviatoAt(a)).toISOString().slice(0,10))}, nessuna risposta">📞 da richiamare</span>`:""}${a.ticket?' <span title="Ticket creato">🎫</span>':""}</td><td>${esc(a.cliente.nome)}</td><td><span class="tbadge ${a.tipo==="conn"?"conn":"lav"}">${a.tipo==="conn"?"🌐 Connessione":"🔧 Lavoro"}</span> ${esc(a.oggetto).slice(0,70)}</td><td class="num">${a.tipo==="conn"?(c=>eur.format(c.una)+" una tantum<br>"+eur.format(c.can)+" /mese")(calcConn(a)):eur.format(calc(a).tot)}</td>
    <td style="white-space:nowrap"><button class="btn small" data-a="open">Apri</button> <button class="btn small" data-a="stato">Stato</button> <button class="btn small" data-a="dup">Duplica</button>${LOGOK?' <button class="btn small" data-a="log">Storico</button>':""} <button class="btn small danger" data-a="del">Elimina</button></td></tr>`).join("")
    :`<tr><td colspan="7" class="muted">Nessun preventivo salvato. Compila un preventivo e premi «Salva».</td></tr>`);
 }
