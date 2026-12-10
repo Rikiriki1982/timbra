@@ -17,6 +17,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - promemoria di timbratura nell'app: entrata 5 minuti prima dell'orario, uscita 5 minuti dopo (anche le notifiche sul telefono, provate nel database)
 - ticket dettato a voce (o scritto): l'AI compila i campi, quelli mancanti vengono chiesti uno alla volta («Salta» per saltarli), riepilogo e conferma
 - creazione di un ticket e chiusura; storico modifiche del ticket (chi, quando, cosa)
+- due appuntamenti alla stessa ora per lo stesso tecnico: l'app chiede «Vuoi inserirlo lo stesso?» e con OK lo salva (anche nel ticket dettato)
 - link alla cartella dei backup (Google Drive) nelle impostazioni ditta, pulsante «📁 Cartella backup» in Team per Proprietario e Admin
 - due persone che modificano lo stesso ticket: si salvano solo i campi cambiati; se cambiano lo stesso campo l'app chiede prima di sovrascrivere
 - meno dati scaricati: dopo una modifica si ricarica solo la raccolta toccata, le modifiche in tempo reale aggiornano solo quel documento, il controllo completo ogni 2 minuti solo con l'app in primo piano
