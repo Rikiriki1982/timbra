@@ -1,10 +1,8 @@
-/* Preventivi dentro «Presenze & Ticket»: stessi account, dati online (solo Proprietario e Admin).
-   Senza collegamento al database (o con ?local=1) funziona come prima, salvando nel browser. */
+/* Preventivi dentro «Presenze & Ticket»: stessi account, dati online (solo Proprietario e Admin). */
 (function(){
 "use strict";
-const CFG=window.PTP_CFG||{},Q=new URLSearchParams(location.search),
-  CFGOK=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(CFG.url||'').trim())&&String(CFG.key||'').length>20,
-  LOCAL=Q.has('local')||!CFGOK;
+const CFG=window.PTP_CFG||{},
+  CFGOK=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(CFG.url||'').trim())&&String(CFG.key||'').length>20;
 const $=s=>document.querySelector(s);
 function gate(title,msg,back){
   let g=$('#gate');if(!g){g=document.createElement('div');g.id='gate';g.style.cssText='position:fixed;inset:0;z-index:99;background:var(--bg,#eef1f4);color:var(--ink,#18212b);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:16px system-ui,sans-serif';document.body.appendChild(g)}
@@ -13,10 +11,6 @@ function gate(title,msg,back){
 let tT;function note(m){let t=$('#bootToast');if(!t){t=document.createElement('div');t.id='bootToast';t.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100;background:#b00020;color:#fff;padding:10px 14px;border-radius:10px;max-width:90vw;font:14px system-ui,sans-serif';document.body.appendChild(t)}t.textContent=m;t.style.display='';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',6000)}
 function status(t){const e=$('#syncSt');if(e)e.textContent=t}
 
-function localStore(){return{
-  get(k,def){try{const v=localStorage.getItem('prev_'+k);return v?JSON.parse(v):def}catch(e){return def}},
-  set(k,v){try{localStorage.setItem('prev_'+k,JSON.stringify(v));return true}catch(e){note('Spazio del browser esaurito: riduci le immagini caricate');return false}}
-}}
 
 /* archivio: un documento per preventivo (collezione prevq); il resto in prev: azienda, listino, clienti, bozza di ognuno */
 /* unione a tre vie: le modifiche fatte qui (rispetto a "base", l'ultima versione letta dal database)
@@ -81,7 +75,7 @@ function remoteStore(sb,uid,prev,quotes){
   addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
   status('☁️ Salvato');
   return{
-    sb,uid,remote:true,
+    sb,uid,
     /* rilegge l'archivio dal database (preventivi e stati cambiati da altri admin) */
     async reloadArchive(){
       const out=[];for(let from=0;;from+=1000){const {data,error}=await sb.from('docs').select('id,data').eq('coll','prevq').range(from,from+999);if(error)throw error;out.push(...data);if(data.length<1000)break}
@@ -108,7 +102,7 @@ async function start(store){
 }
 
 (async()=>{
-  if(LOCAL){const b=$('#bBack');if(b&&!CFGOK)b.style.display='none';status('💾 Solo su questo browser');return start(localStore())}
+  if(!CFGOK)return gate('Configurazione mancante','Manca il collegamento al database in config.js.',true);
   if(!window.supabase)return gate('Connessione non disponibile','Non riesco a caricare i componenti necessari. Controlla la connessione e riprova.',true);
   const sb=supabase.createClient(CFG.url,CFG.key);
   const {data:{session}}=await sb.auth.getSession();

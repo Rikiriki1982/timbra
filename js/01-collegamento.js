@@ -1,4 +1,4 @@
-/* Presenze & Ticket Pro · Collegamento ai dati: online su Supabase (accesso solo su invito) oppure nel browser.
+/* Presenze & Ticket Pro · Collegamento ai dati: online su Supabase (accesso solo su invito).
    I file della cartella js/ si caricano in ordine (vedi index.html) e condividono le stesse variabili. */
 /* Modalità condivisa: dati online su Supabase, accesso solo su invito */
 const CFG=window.PTP_CFG||{},H0=location.hash,NEEDPW=/type=(invite|recovery)/.test(H0);
@@ -89,7 +89,7 @@ const user={me:async()=>{let s=(await sb.auth.getSession()).data.session;
  if(!s)s=stored();
  if(NEEDPW&&s)await setPw();if(!s)s=await login();setTimeout(flush,1500);const u=s.user;
  document.querySelector('header span').append(Object.assign(document.createElement('button'),{className:'badge',textContent:'Esci',style:'border:0;color:#fff;cursor:pointer',onclick:async()=>{const n=Q().length;if(n&&!confirm('Ci sono '+n+' operazioni fatte senza internet non ancora inviate: se esci adesso si perdono. Uscire lo stesso?'))return;await sb.auth.signOut();ls(KQ,null);ls(KC,null);location.reload()}}));
- return{id:u.id,email:u.email,name:u.user_metadata?.name||''}},isOwner:async()=>false};
+ return{id:u.id,email:u.email,name:u.user_metadata?.name||''}}};
 const push={key:CFG.vapid||'',save:async s=>{const me=(await sb.auth.getSession()).data.session?.user;if(!me)return;const j=s.toJSON?s.toJSON():s;const{error}=await sb.from('push_subs').upsert({user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200)},{onConflict:'endpoint'});if(error)throw error},remove:async ep=>{await sb.from('push_subs').delete().eq('endpoint',ep)},test:async()=>{const{data,error}=await sb.rpc('push_test');if(error)throw error;return data}};
 const mimeOf=f=>{const t=(f.type||'').split(';')[0].toLowerCase();if(/^audio\//.test(t))return t;const n=(f.name||'').toLowerCase();return /\.(m4a|mp4|aac)$/.test(n)?'audio/mp4':/\.mp3$/.test(n)?'audio/mpeg':/\.wav$/.test(n)?'audio/wav':'audio/ogg'},extOf=m=>m.includes('mp4')?'m4a':m.includes('mpeg')?'mp3':m.includes('wav')?'wav':m.includes('webm')?'webm':'ogg';
 const fnErr=async error=>{let m=error.message;try{const j=await error.context.json();if(j?.error)m=j.error}catch(e){}return new Error(m)};
@@ -106,30 +106,4 @@ const dl={save:async({filename,data})=>{const a=document.createElement('a');a.hr
 const hist={day:async id=>ck(await sb.from('days_log').select('at,by_user,action,before,after').eq('day_id',id).order('at',{ascending:false}).limit(100)),
  tix:async id=>ck(await sb.from('tix_log').select('at,by_user,action,changes').eq('tix_id',id).order('at',{ascending:false}).limit(100))};
 window.claude={use:async n=>({user,db,downloads:dl,invite,push,voice,hist})[n]||null};
-})()}
-/* Modalità autonoma: dati salvati nel browser di questo dispositivo */
-if(typeof claude==='undefined'){(()=>{
-const mem={},ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return mem[k]??null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}};
-const load=()=>JSON.parse(ls.get('ptp_db')||'{}'),save=d=>ls.set('ptp_db',JSON.stringify(d)),subs=[],notify=()=>subs.forEach(f=>f()),rid=()=>Math.random().toString(36).slice(2,10);
-const sd=(id,v)=>({id,exists:v!==undefined,data:()=>v});
-const emu=(d,q,id,w)=>{const st=(d.staff||{})[q.uid]||{},who=st.name||st.email||'Un dipendente',lb={ferie:'ferie',permesso:'un permesso',malattia:'malattia',modifica:'una modifica al calendario'}[q.type]||q.type,per=q.from===q.to?'il '+q.from:'dal '+q.from+' al '+q.to;
- (d.notifs=d.notifs||{})[rid()]=w==='new'?{kind:'req',ref:id,uid:q.uid,msg:who+' ha richiesto '+lb+' '+per,read:false,created:Date.now()}:{kind:'decision',ref:id,uid:q.uid,to:q.uid,msg:'La tua richiesta di '+lb+' ('+q.from+') è stata '+(q.status==='approved'?'approvata':'rifiutata'),read:false,created:Date.now()}};
-/* come il trigger tix_clock del database: clk_do = start / pause / stop aggiorna il cronometro del lavoro */
-const clk=(o,v)=>{const a=v.clk_do,t=Date.now(),c={...((o&&o.clk)||{})};delete v.clk_do;delete v.clk;
- if(['start','pause','stop'].includes(a)){const m=c.local||{ms:0},n={ms:(+m.ms||0)+(m.on?Math.max(0,t-m.on):0)};if(a==='start')n.on=t;if(a==='stop')n.end=true;c.local=n}
- if(v.status==='Fatto'&&o&&o.status!=='Fatto')for(const k in c)if(c[k].on)c[k]={ms:(+c[k].ms||0)+Math.max(0,t-c[k].on),end:true};
- if(Object.keys(c).length)v.clk=c;return v};
-const dr=(c,id)=>({id,get:async()=>sd(id,(load()[c]||{})[id]),
- set:async v=>{const d=load(),nw=!(d[c]||{})[id];if(c==='tix')v=clk((d[c]||{})[id],{...v});(d[c]=d[c]||{})[id]=v;if(c==='reqs'&&nw&&v.status==='pending')emu(d,v,id,'new');save(d);notify()},
- update:async v=>{const d=load(),o=(d[c]||{})[id];if(!o)throw new Error('Documento inesistente');d[c][id]=c==='tix'?clk(o,{...o,...v}):{...o,...v};if(c==='reqs'&&o.status==='pending'&&v.status&&v.status!=='pending')emu(d,d[c][id],id,'dec');save(d);notify()},
- delete:async()=>{const d=load();if(d[c])delete d[c][id];save(d);notify()}});
-const db={doc:p=>{const[c,id]=p.split('/');return dr(c,id)},collection:c=>({doc:id=>dr(c,id||rid()),add:async v=>{const id=rid();await dr(c,id).set(v);return dr(c,id)},
- onSnapshot:f=>{const run=()=>f({docs:Object.entries(load()[c]||{}).map(([id,v])=>sd(id,v))});subs.push(run);run();return()=>{}}})};
-const invite=async b=>{if(b.action!=='delete')throw new Error('Gli inviti funzionano solo nella versione online');const d=load(),t=(d.staff||{})[b.id];if(!t)throw new Error('Utente non trovato');delete d.staff[b.id];
- if(b.keepHistory)(d.ex=d.ex||{})[b.id]={name:t.name||'',email:t.email||'',deleted:Date.now()};else for(const c of['days','reqs','tix'])for(const k in d[c]||{})if(d[c][k].uid===b.id)delete d[c][k];
- for(const k in d.tix||{}){const x=d.tix[k];if((x.assignees||[]).includes(b.id)){x.assignees=x.assignees.filter(i=>i!==b.id);x.assignUsers=(x.assignUsers||[]).filter(i=>i!==b.id)}}
- for(const k in d.groups||{})d.groups[k].members=(d.groups[k].members||[]).filter(i=>i!==b.id);save(d);notify();return{ok:true}};invite.local=true;
-const user={me:async()=>({id:'local',name:'',email:null}),isOwner:async()=>true};
-const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:filename.endsWith('.ics')?'text/calendar':filename.endsWith('.pdf')?'application/pdf':'text/csv'}));a.download=filename;document.body.append(a);a.click();a.remove();return'saved'}};
-window.claude={use:async n=>({user,db,downloads:dl,invite})[n]||null};
 })()}
