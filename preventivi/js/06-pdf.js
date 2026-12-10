@@ -25,7 +25,8 @@ function drawFoot(pdf,n){
   f.R.forEach(([lab,v],i)=>{const yy=y0+9+i*3.6;pdf.setFont("helvetica","normal");const w=pdf.getTextWidth(String(v));pdf.text(String(v),W-mx,yy,{align:"right"});if(lab){pdf.setFont("helvetica","bold");pdf.text(lab.trim(),W-mx-w-1.2,yy,{align:"right"})}});
 }
 async function makePdf(){
-  if(!window.html2canvas||!window.jspdf)throw new Error("lib");
+  // le librerie PDF (560 KB) si scaricano solo la prima volta che serve un PDF, non a ogni apertura
+  if(!window.html2canvas||!window.jspdf)await Promise.all(["html2canvas","jspdf.umd"].map(f=>new Promise((ok,ko)=>document.head.appendChild(Object.assign(document.createElement("script"),{src:"lib/"+f+".min.js",onload:ok,onerror:()=>ko(new Error("lib"))})))));
   // copia pulita del foglio, larga esattamente 210 mm, senza ombre né altezza minima
   const wrap=document.createElement("div");wrap.style.cssText="position:absolute;left:-30000px;top:0;width:210mm;background:#fff";
   const el=$("#sheet").cloneNode(true);el.querySelectorAll(".pgfoot,.pgsp").forEach(x=>x.remove());el.removeAttribute("id");el.style.cssText="box-shadow:none;margin:0;min-height:0;width:210mm";
@@ -67,7 +68,7 @@ async function savePdf(){
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fileName();document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
     toast(`Salvato: ${fileName()}`);
-  }catch(e){console.error(e);toast(e.message==="lib"?"Librerie PDF mancanti: tieni la cartella lib accanto a index.html":"PDF non creato: usa «Stampa» e scegli Salva come PDF")}
+  }catch(e){console.error(e);toast(e.message==="lib"?"Librerie PDF non caricate: controlla la connessione e riprova":"PDF non creato: usa «Stampa» e scegli Salva come PDF")}
   finally{b.disabled=false;b.textContent="Salva PDF"}
 }
 async function openPdf(file){
