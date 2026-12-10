@@ -143,7 +143,7 @@ table.list td.num,table.list th.num{text-align:right;font-family:var(--mono);fon
 
 .only-conn{display:none}body.tconn .only-conn{display:block}body.tconn .only-lavoro{display:none!important}
 .sbadge{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;white-space:nowrap;background:#eceff3;color:#46525f}
-.sbadge.inviato{background:#e6f0ff;color:#1b4f9c}.sbadge.accettato{background:#e3f6ea;color:#17613a}.sbadge.rifiutato{background:#fde8e6;color:#9b1c13}.sbadge.scaduto{background:#fff1d6;color:#8a4b00}
+.sbadge.inviato{background:#e6f0ff;color:#1b4f9c}.sbadge.accettato{background:#e3f6ea;color:#17613a}.sbadge.rifiutato{background:#fde8e6;color:#9b1c13}.sbadge.scaduto{background:#fff1d6;color:#8a4b00}.sbadge.richiama{background:#fff1d6;color:#8a4b00}.rich{background:#fff8e6;border:1px solid #f3d08a;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .stato-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .log-item{border-bottom:1px solid var(--line);padding:8px 2px}.log-item ul{margin:4px 0 0;padding-left:18px}.log-item li{margin:1px 0}
 .log-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.log-head b{font-weight:600}
@@ -362,7 +362,8 @@ table.list td.num,table.list th.num{text-align:right;font-family:var(--mono);fon
    <button class="btn small" id="bBackup">Copia backup</button>
    <button class="btn small" id="bRestore">Ripristina backup</button>
   </h2>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="arcSearch" class="inp" placeholder="Cerca cliente, numero o oggetto" style="max-width:320px"><select id="arcTipo" class="inp" style="width:auto"><option value="">Tutti i tipi</option><option value="lavoro">🔧 Lavori</option><option value="conn">🌐 Connessioni</option></select><select id="arcStato" class="inp" style="width:auto"><option value="">Tutti gli stati</option><option value="bozza">📝 Bozze</option><option value="inviato">📤 Inviati</option><option value="accettato">✅ Accettati</option><option value="rifiutato">❌ Rifiutati</option><option value="scaduto">⌛ Scaduti</option></select></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="arcSearch" class="inp" placeholder="Cerca cliente, numero o oggetto" style="max-width:320px"><select id="arcTipo" class="inp" style="width:auto"><option value="">Tutti i tipi</option><option value="lavoro">🔧 Lavori</option><option value="conn">🌐 Connessioni</option></select><select id="arcStato" class="inp" style="width:auto"><option value="">Tutti gli stati</option><option value="bozza">📝 Bozze</option><option value="inviato">📤 Inviati</option><option value="accettato">✅ Accettati</option><option value="rifiutato">❌ Rifiutati</option><option value="scaduto">⌛ Scaduti</option><option value="richiamare">📞 Da richiamare</option></select></div>
+  <div id="arcRich"></div>
   <div class="scroll"><table class="list" id="arcTable"></table></div>
   <p class="hint">I dati restano in questo browser. Usa «Copia backup» e incolla il testo in un file su Google Drive per conservarlo o spostarlo su un altro computer.</p>
  </div>
