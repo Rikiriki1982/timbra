@@ -26,6 +26,8 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - preventivi: accesso solo per Proprietario/Admin, totali, PDF, archivio online, riapertura dal PDF,
   anteprima ferma su computer e modificabile cliccandola,
   unione delle modifiche di due admin
+- importa un preventivo già fatto (Word .docx, PDF): il testo si legge nel browser, l'AI (finta) ricava i dati,
+  la bozza mostra gli avvisi (es. totale del documento diverso dalla somma delle voci) e si salva senza spostare la numerazione
 - completamento del ticket con materiale usato (dal listino, con seriali), ore di lavoro e link alla pagina OneNote;
   il ticket creato da un preventivo nasce con il materiale del preventivo
 - rapporto di intervento in PDF alla chiusura del ticket (senza prezzi, con cliente, materiale e seriali), da scaricare o mandare al cliente
