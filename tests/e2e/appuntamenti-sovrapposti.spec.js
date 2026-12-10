@@ -57,13 +57,13 @@ test('ticket dettato che si accavalla: chiede conferma prima di crearlo',async({
   const md=page.locator('.md');
   await md.locator('textarea').fill('Domani alle 10 e mezza da Bianchi, Mario');
   await md.getByRole('button',{name:'Avanti'}).click();
-  await expect(md.locator('h3')).toHaveText('✅ Controlla e conferma');
+  await expect(md.locator('h3')).toHaveText('✅ Controlla e salva');
   const d=domande(page,n=>n>1);
-  await md.getByRole('button',{name:'✅ Conferma e crea'}).click();
+  await md.getByRole('button',{name:'💾 Salva'}).click();
   await expect.poll(()=>d.length).toBe(1);
   expect(d[0]).toContain('Caldaia Rossi');
   expect((await tix(page)).length).toBe(1);
-  await md.getByRole('button',{name:'✅ Conferma e crea'}).click();
+  await md.getByRole('button',{name:'💾 Salva'}).click();
   await expect.poll(async()=>(await tix(page)).length).toBe(2);
   expect(page.errors).toEqual([]);
 });

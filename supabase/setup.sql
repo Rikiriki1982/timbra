@@ -576,7 +576,7 @@ $$;
 -- promemoria a orario: orario del singolo dipendente (o della ditta), niente nei festivi e nei giorni di riposo,
 -- niente se c'è una ferie/permesso a giornata/malattia approvata o in attesa che copre oggi;
 -- con un permesso a ore approvato l'entrata o l'uscita si spostano;
--- l'entrata si ricorda 5 minuti prima dell'orario, l'uscita 5 minuti dopo
+-- l'entrata si ricorda 5 minuti prima dell'orario, l'uscita 5 minuti dopo e di nuovo 90 minuti dopo
 create or replace function public.push_due(p_now timestamptz default now())
 returns table(user_id uuid, title text, body text, tag text)
 language plpgsql security definer set search_path = public as $$
@@ -624,6 +624,14 @@ begin
         insert into push_log(key) values ('out:' || r.id || ':' || d) on conflict do nothing;
         get diagnostics n = row_count;
         if n = 1 then user_id := r.id; title := 'Timbra l''uscita'; body := 'Il tuo orario è finito alle ' || to_char(make_time(tout / 60, tout % 60, 0), 'HH24:MI') || ': ricordati di timbrare l''uscita.' || case when hp is not null then ' Oggi sei in permesso dalle ' || (hp->>'hin') || ' alle ' || (hp->>'hout') || '.' else '' end; tag := 'out'; return next; end if;
+      end if;
+      -- secondo avviso: un'ora e mezza dopo la fine dell'orario, se l'uscita non è ancora timbrata
+      -- (solo se il primo è partito da almeno 30 minuti, così non arrivano due avvisi insieme)
+      if m >= tout + 90 and coalesce(day->>'in', '') <> '' and coalesce(day->>'out', '') = ''
+         and exists (select 1 from push_log g where g.key = 'out:' || r.id || ':' || d and g.at <= p_now - interval '30 minutes') then
+        insert into push_log(key) values ('out2:' || r.id || ':' || d) on conflict do nothing;
+        get diagnostics n = row_count;
+        if n = 1 then user_id := r.id; title := 'Uscita non ancora timbrata'; body := 'Sei ancora al lavoro? Il tuo orario è finito alle ' || to_char(make_time(tout / 60, tout % 60, 0), 'HH24:MI') || ' e l''uscita non risulta. Se hai finito, apri l''app e timbra l''uscita.'; tag := 'out'; return next; end if;
       end if;
     end loop;
   end if;

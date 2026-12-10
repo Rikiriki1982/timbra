@@ -17,9 +17,9 @@ async function histModal(u,dt){if(!hist)return;let l;try{l=await hist.day(u+'_'+
  modal('Storico '+new Date(dt+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})+' · '+nm(u),E('div',{},l.length?null:E('p',{class:'mu'},'Nessuna modifica registrata (lo storico parte dal 21 novembre 2026).'),
   ...l.map(r=>E('p',{},E('b',{},dts(r.at)+' · '+AC[r.action]+' da '+(r.by_user?nm(r.by_user):'sistema')),E('br'),E('span',{class:'mu'},r.action==='insert'?dsum(r.after):r.action==='delete'?'era: '+dsum(r.before):dsum(r.before)+'  ⇒  '+dsum(r.after))))),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 function punchIn(){if(!P('canPunch')){close();return toast('Non sei abilitato alla timbratura')}run(dref(uid,today()).set({uid,date:today(),in:hm(new Date()),out:'',pause:0,punch:'in'})).then(ok=>ok&&(toast('Entrata registrata'),setTimeout(syncPunchNote,1500)));close()}
-function outModal(def){if(!P('canPunch'))return toast('Non sei abilitato alla timbratura');const d=S.days[uid+'_'+today()];if(!d?.in)return toast('Prima timbra l\'entrata');const o=E('input',{type:'time',value:def}),p=E('select',{},opts(PAUSES,d.pause||(sch(uid,today())||cf()).pause));
- modal('Timbra uscita',E('div',{},fld('A che ora sei uscito/a?',o),E('div',{style:'margin-bottom:10px'},E('button',{class:'btn gh sm',onclick:()=>{o.value=hm(new Date())}},'Imposta l\'ora attuale')),fld('Pausa effettuata',p)),
- [cancel(),E('button',{class:'btn er',onclick:()=>{if(!o.value||mn(o.value)<=mn(d.in))return toast('L\'uscita deve essere dopo l\'entrata ('+d.in+')');run(dref(uid,today()).update({out:o.value,pause:+p.value,...(o.value===def||o.value===hm(new Date())?{punch:'out'}:{})})).then(ok=>ok&&(toast('Uscita registrata'),setTimeout(syncPunchNote,1500)));close()}},'Salva uscita')])}
+function outModal(def,msg){if(!P('canPunch'))return toast('Non sei abilitato alla timbratura');const d=S.days[uid+'_'+today()];if(!d?.in)return toast('Prima timbra l\'entrata');const o=E('input',{type:'time',value:def}),p=E('select',{},opts(PAUSES,d.pause||(sch(uid,today())||cf()).pause));
+ modal('Timbra uscita',E('div',{},msg?E('p',{},msg):null,fld('A che ora sei uscito/a?',o),E('div',{style:'margin-bottom:10px'},E('button',{class:'btn gh sm',onclick:()=>{o.value=hm(new Date())}},'Imposta l\'ora attuale')),fld('Pausa effettuata',p)),
+ [cancel(),E('button',{class:'btn er',onclick:()=>{if(!o.value||mn(o.value)<=mn(d.in))return toast('L\'uscita deve essere dopo l\'entrata ('+d.in+')');run(dref(uid,today()).update({out:o.value,pause:+p.value,...((!msg&&o.value===def)||o.value===hm(new Date())?{punch:'out'}:{})})).then(ok=>ok&&(toast('Uscita registrata'),setTimeout(syncPunchNote,1500)));close()}},'Salva uscita')])}
 const punchOut=()=>outModal(hm(new Date()));
 function editDay(u,dt){const d=S.days[u+'_'+dt]||{},sc=sch(u,dt)||cf(),cr=isA()||P('canRequest'),hh=x=>pad(Math.floor(x/60))+':'+pad(x%60);
  // cosa registrare nel giorno: presenza (entrata/uscita/pausa), non lavorato, oppure ferie / malattia / permesso (diventano richieste come quelle del menu Richieste)
@@ -101,8 +101,8 @@ const showPh=src=>modal('Foto',E('img',{src,style:'width:100%;border-radius:10px
 function csv(rows,fn){const x=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');if(!dl)return toast('Download non disponibile');dl.save({filename:fn,data:'\ufeff'+x}).catch(()=>{})}
 /* Ticket dettato a voce: si parla, il vocale si trascrive (funzione transcribe), l'AI gratuita di Groq compila i campi
    (funzione capisci-ticket). Per ogni campo che manca l'app chiede «detta o salta» (anche a voce), alla fine riepilogo e conferma. */
-const DTQ=[['titolo','Manca cosa c\'è da fare','Cosa c\'è da fare?'],['cliente','Manca il cliente','Per quale cliente?'],['indirizzo','Manca il luogo','Dove si interviene? Detta l\'indirizzo.'],
- ['data','Manca la data','Per che giorno?'],['ora','Manca l\'ora','A che ora?'],['tecnici','Manca il tecnico','A chi lo assegno?']];
+const DTQ=[['titolo','','Cosa c\'è da fare?','cosa fare'],['cliente','','Per quale cliente?','cliente'],['indirizzo','','Dove si interviene?','luogo'],
+ ['data','','Per che giorno?','data'],['ora','','A che ora?','ora'],['tecnici','','A chi lo assegno?','tecnico']];
 const DTDUR=[30,60,90,120,180,240],dtDur=m=>m>0?DTDUR.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a):60;
 const dtSay=t=>{try{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';speechSynthesis.speak(u)}catch(e){}};
 async function dtMic(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Questo telefono non permette di registrare dall\'app: scrivi il testo qui sotto.');
@@ -112,39 +112,44 @@ async function dtMic(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRe
 function dtModal(){
  if(!voice?.capisci)return toast('Il ticket dettato non è disponibile');
  const us=Object.keys(S.staff).filter(k=>S.staff[k].active!==false),byNm={};us.forEach(k=>{byNm[nm(k)]=k});
- let txt='',f={},aud=null,rec=null,busy=false;const skip=new Set(),box=E('div',{});
+ let txt='',f={},aud=null,rec=null,busy=false;const box=E('div',{});
  const bye=()=>{if(rec){rec.kill();rec=null}try{speechSynthesis.cancel()}catch(e){}},quit=()=>{bye();close()};
- const watch=setInterval(()=>{if(!box.isConnected&&!$('#dtsum')){clearInterval(watch);bye()}},700);
+ const watch=setInterval(()=>{if(!box.isConnected){clearInterval(watch);bye()}},700);
  const has=k=>k==='tecnici'?(f.tecnici||[]).length>0:!!f[k];
- const need=()=>DTQ.find(([k])=>!has(k)&&!skip.has(k)&&!(k==='tecnici'&&us.length<2));
+ const miss=()=>DTQ.filter(([k])=>!has(k)&&!(k==='tecnici'&&us.length<2));
  // capisce il testo (tutto, con le risposte date finora) e tiene i campi già trovati se l'AI non li ripete
  const think=async()=>{const r=await voice.capisci({text:txt,today:ymd(new Date()),staff:Object.keys(byNm)});const o={...f};for(const k in r)if(k==='tecnici'?(r[k]||[]).length:r[k])o[k]=r[k];f=o};
  const hear=async file=>{box.replaceChildren(E('p',{class:'mu'},'⏳ Sto ascoltando e capendo…'));const t=(await voice.transcribe(file)).trim();if(!t)throw new Error('Non ho sentito parlare: riprova.');return t};
  // tasto microfono: primo tocco registra, secondo tocco ferma e passa il vocale a fn
- const mic=(lbl,fn)=>{const b=E('button',{class:'btn',type:'button',style:'width:100%;padding:16px;font-size:17px',onclick:async()=>{if(busy)return;
+ const mic=(lbl,fn,again)=>{const b=E('button',{class:'btn',type:'button',style:'width:100%;padding:16px;font-size:17px',onclick:async()=>{if(busy)return;
    if(!rec){try{rec=await dtMic()}catch(e){return toast(e.name==='NotAllowedError'?'Permetti l\'uso del microfono per dettare':e.message)}try{speechSynthesis.cancel()}catch(e){}b.textContent='⏹ Ho finito';b.classList.add('er');return}
-   const r=rec;rec=null;busy=true;try{await fn(await r.stop())}catch(e){toast(e.message);step()}finally{busy=false}}},lbl);return b};
- const typed=(ph,fn,type)=>{const i=E(type==='textarea'?'textarea':'input',type==='textarea'?{rows:3,placeholder:ph}:{type:type||'text',placeholder:ph});
-  return E('div',{class:'row',style:'margin-top:8px;align-items:flex-end'},E('label',{class:'f',style:'flex:1;margin:0'},E('span',{},'oppure scrivi'),i),E('button',{class:'btn gh',type:'button',onclick:async()=>{const v=i.value.trim();if(!v)return toast('Scrivi qualcosa oppure usa il microfono');if(busy)return;busy=true;try{await fn(v)}catch(e){toast(e.message);step()}finally{busy=false}}},'Avanti'))};
+   const r=rec;rec=null;busy=true;try{await fn(await r.stop())}catch(e){toast(e.message);again()}finally{busy=false}}},lbl);return b};
  const start=()=>{modal('🎤 Detta il ticket',E('div',{},E('p',{class:'mu'},'Parla come a un collega: cosa c\'è da fare, il cliente, dove, quando e a chi assegnarlo. Es. «Domani alle 9 da Rossi in via Roma 5 a Pavia, la stampante non stampa, urgente».'),box),[E('button',{class:'btn gh',onclick:quit},'Annulla')]);
-  const first=async v=>{txt=v;box.replaceChildren(E('p',{class:'mu'},'⏳ Sto capendo…'));await think();step()};
-  box.replaceChildren(mic('🎤 Inizia a parlare',async file=>{aud=file;await first(await hear(file))}),typed('Scrivi qui il ticket',first,'textarea'))};
+  const first=async v=>{txt=v;box.replaceChildren(E('p',{class:'mu'},'⏳ Sto capendo…'));await think();screen()},ta=E('textarea',{rows:3,placeholder:'Scrivi qui il ticket'});
+  box.replaceChildren(mic('🎤 Inizia a parlare',async file=>{aud=file;await first(await hear(file))},start),
+   E('div',{class:'row',style:'margin-top:8px;align-items:flex-end'},E('label',{class:'f',style:'flex:1;margin:0'},E('span',{},'oppure scrivi'),ta),E('button',{class:'btn gh',type:'button',onclick:async()=>{const v=ta.value.trim();if(!v)return toast('Scrivi qualcosa oppure usa il microfono');if(busy)return;busy=true;try{await first(v)}catch(e){toast(e.message);start()}finally{busy=false}}},'Avanti')))};
  const sum=()=>{const L=(l,v)=>E('div',{class:'row sp',style:'border-bottom:1px solid var(--bd,#e3e7ef);padding:4px 0'},E('span',{class:'mu'},l),E('b',{style:'text-align:right'},v||'—'));
   return E('div',{style:'margin-bottom:10px'},L('Cosa',f.titolo),L('Cliente',f.cliente),L('Luogo',f.indirizzo),L('Giorno',f.data?new Date(f.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}):''),L('Ora',f.ora),L('Urgenza',f.urgenza&&PR[f.urgenza]?PR[f.urgenza][0]:''),us.length>1?L('Tecnici',(f.tecnici||[]).join(', ')):null)};
- const step=()=>{if(!$('#ov'))return bye();const q=need();if(!q)return done();const[k,miss,qq]=q;dtSay(miss+'. '+qq+' Detta o salta.');
-  const ans=async v=>{if(/^(salta|salto|niente|nessuno|non lo so)[.!]?$/i.test(v.trim())){skip.add(k);return step()}txt+='\nRisposta per '+k+': '+v;if(k==='data'&&/^\d{4}-\d{2}-\d{2}$/.test(v))f.data=v;else if(k==='ora'&&/^\d{2}:\d{2}$/.test(v))f.ora=v;else if(k==='titolo'||k==='cliente'||k==='indirizzo'){f[k]=v;if(k!=='titolo'){box.replaceChildren(E('p',{class:'mu'},'⏳ Sto capendo…'));await think()}}else{box.replaceChildren(E('p',{class:'mu'},'⏳ Sto capendo…'));await think()}
-   if(!has(k)){toast('Non ho capito: riprova o premi Salta');dtSay('Non ho capito. Riprova o salta.')}step()};
-  const tc=k==='tecnici'?E('div',{class:'perm'},...us.map(u=>E('label',{class:'tgl'},E('input',{type:'checkbox',onchange:e=>{const n=nm(u),a=new Set(f.tecnici||[]);e.target.checked?a.add(n):a.delete(n);f.tecnici=[...a]}}),nm(u)))):null;
-  box.replaceChildren(sum(),E('div',{class:'card',style:'margin:0'},E('h3',{style:'margin:0 0 4px'},'❓ '+miss),E('p',{style:'margin:0 0 10px'},qq),
-   mic('🎤 Detta',async file=>ans(await hear(file))),
-   tc?E('div',{style:'margin-top:8px'},E('span',{class:'mu'},'oppure scegli'),tc,E('button',{class:'btn gh',type:'button',onclick:()=>{if(has(k))step();else toast('Scegli almeno un tecnico oppure premi Salta')}},'Avanti')):typed(k==='data'?'':k==='ora'?'':'Scrivi la risposta',ans,k==='data'?'date':k==='ora'?'time':'text'),
-   E('button',{class:'btn gh',type:'button',style:'width:100%;margin-top:10px',onclick:()=>{if(busy)return;if(rec){rec.kill();rec=null}skip.add(k);step()}},'⏭ Salta')))};
  const tix=()=>{const ti=f.titolo||titleFrom(f.descrizione||txt)||'Intervento',de=(f.cliente?'Cliente: '+f.cliente+'\n':'')+(f.descrizione||txt.split('\nRisposta per ')[0]);
   return{title:ti.slice(0,70),desc:de,addr:(f.indirizzo||'').trim(),due:f.data||'',time:f.ora||'',dur:dtDur(+f.durata||0),prio:f.urgenza||'normale',cliente:f.cliente||'',assignUsers:(f.tecnici||[]).map(n=>byNm[n]).filter(Boolean)}};
- const done=()=>{bye();const t=tix(),au=t.assignUsers,c=tConf({due:t.due,time:t.time,dur:t.dur,assignees:asg(au,[]).assignees,uid});dtSay('Ho compilato il ticket. Controlla e conferma.');
-  modal('✅ Controlla e conferma',E('div',{},sum(),f.descrizione?E('p',{class:'mu',style:'white-space:pre-wrap'},f.descrizione):null,c.length?E('div',{class:'cw'+(c.some(o=>o.k==='overlap')?' bad':'')},...confUi(c)):null,aud?E('p',{class:'mu'},'🎤 Il vocale resta allegato al ticket.'):null),
-   [E('button',{class:'btn gh',onclick:()=>tixModal(null,{dt:t,aud,assignUsers:au})},'✏️ Correggi'),E('button',{class:'btn',onclick:async ev=>{const b=ev.currentTarget;if(b.disabled)return;if(!ovOk(c))return;b.disabled=true;let ad=null;
-    if(aud)try{ad=await voice.put(aud)}catch(e){toast('Vocale non allegato: '+e.message)}
-    const dat={title:t.title,desc:t.desc,...(t.addr?{addr:t.addr}:{}),due:t.due,status:'Fare',photo:'',time:t.time,dur:t.dur,rem:60,prio:t.prio,doneAt:0,...(ad?{audio:ad}:{}),...(t.cliente?{cliente:{nome:t.cliente,email:''}}:{}),...asg(au,[])};
-    if(!await run(db.collection('tix').add({...dat,uid,created:Date.now()}))){b.disabled=false;return}close();toast('Ticket creato ✅');if(S.staff[uid]?.calSync&&dat.due)setTimeout(()=>calModal({...dat,created:Date.now()}),300)}},'✅ Conferma e crea')])};
+ // una sola schermata: quello che l'app ha capito, TUTTE le domande mancanti insieme (si detta una volta sola), «Salta tutte e salva» o «Salva»
+ const screen=()=>{bye();box.replaceChildren();const ms=miss(),inp={};
+  const field=([k,,q])=>{if(k==='tecnici'){inp[k]=us.map(u=>[u,E('input',{type:'checkbox'})]);return E('div',{class:'f'},E('span',{},q),E('div',{class:'perm'},...inp[k].map(([u,c])=>E('label',{class:'tgl'},c,nm(u)))))}
+   inp[k]=E('input',k==='data'?{type:'date'}:k==='ora'?{type:'time'}:{type:'text',placeholder:k==='indirizzo'?'Es. Via Roma 1, Pavia':''});return fld(q,inp[k])};
+  const grab=()=>{for(const[k,i]of Object.entries(inp)){if(k==='tecnici'){const a=i.filter(([,c])=>c.checked).map(([u])=>nm(u));if(a.length)f.tecnici=a}else if(i.value.trim())f[k]=i.value.trim()}};
+  const nms=ms.map(x=>x[3]);
+  const t=tix(),c=tConf({due:t.due,time:t.time,dur:t.dur,assignees:asg(t.assignUsers,[]).assignees,uid});
+  dtSay(ms.length?'Mancano: '+nms.join(', ')+'. Detta tutto insieme, scrivi, oppure salta tutte e salva.':'Ho compilato il ticket. Controlla e salva.');
+  modal(ms.length?'❓ Mancano '+ms.length+' dati':'✅ Controlla e salva',E('div',{},sum(),f.descrizione?E('p',{class:'mu',style:'white-space:pre-wrap'},f.descrizione):null,
+   ms.length?E('div',{class:'card',style:'margin:0 0 10px'},E('h3',{style:'margin:0 0 4px'},'❓ Mancano: '+nms.join(', ')),E('p',{class:'mu',style:'margin:0 0 10px'},'Detta tutto in una volta (es. «in via Roma 5 a Pavia, alle 10, lo fa Mario»), oppure scrivi qui sotto. Quello che lasci vuoto resta vuoto.'),
+    mic('🎤 Detta quello che manca',async file=>{grab();const v=await hear(file);txt+='\nRisposta per '+ms.map(x=>x[0]).join(', ')+': '+v;box.replaceChildren(E('p',{class:'mu'},'⏳ Sto capendo…'));await think();screen()},screen),
+    E('div',{style:'margin-top:10px'},...ms.map(field))):null,
+   c.length?E('div',{class:'cw'+(c.some(o=>o.k==='overlap')?' bad':'')},...confUi(c)):null,aud?E('p',{class:'mu'},'🎤 Il vocale resta allegato al ticket.'):null,box),
+   [E('button',{class:'btn gh',onclick:()=>{grab();const t=tix();tixModal(null,{dt:t,aud,assignUsers:t.assignUsers})}},'✏️ Correggi'),
+    ms.length?E('button',{class:'btn gh',onclick:ev=>save(ev.currentTarget)},'⏭ Salta tutte e salva'):null,
+    E('button',{class:'btn',onclick:ev=>{grab();save(ev.currentTarget)}},'💾 Salva')])};
+ const save=async b=>{if(b.disabled||busy)return;const t=tix(),au=t.assignUsers;if(!ovOk(tConf({due:t.due,time:t.time,dur:t.dur,assignees:asg(au,[]).assignees,uid})))return;b.disabled=true;bye();let ad=null;
+  if(aud)try{ad=await voice.put(aud)}catch(e){toast('Vocale non allegato: '+e.message)}
+  const dat={title:t.title,desc:t.desc,...(t.addr?{addr:t.addr}:{}),due:t.due,status:'Fare',photo:'',time:t.time,dur:t.dur,rem:60,prio:t.prio,doneAt:0,...(ad?{audio:ad}:{}),...(t.cliente?{cliente:{nome:t.cliente,email:''}}:{}),...asg(au,[])};
+  if(!await run(db.collection('tix').add({...dat,uid,created:Date.now()}))){b.disabled=false;return}close();toast('Ticket creato ✅');if(S.staff[uid]?.calSync&&dat.due)setTimeout(()=>calModal({...dat,created:Date.now()}),300)};
  start()}

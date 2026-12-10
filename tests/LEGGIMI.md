@@ -15,7 +15,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - modifica presenza dell'Admin: oltre a entrata/uscita/pausa anche non lavorato, ferie, malattia e permesso (a ore o giornata)
 - tolleranza su entrata e uscita (es. orario 8:00, tolleranza 10 minuti: chi timbra 8:10 conta 8:00)
 - promemoria di timbratura nell'app: entrata 5 minuti prima dell'orario, uscita 5 minuti dopo (anche le notifiche sul telefono, provate nel database)
-- ticket dettato a voce (o scritto): l'AI compila i campi, quelli mancanti vengono chiesti uno alla volta («Salta» per saltarli), riepilogo e conferma
+- ticket dettato a voce (o scritto): l'AI compila i campi, quelli mancanti chiesti tutti insieme in una schermata (si detta una volta, «Salta tutte e salva» o «Salva»)
 - creazione di un ticket e chiusura; storico modifiche del ticket (chi, quando, cosa)
 - due appuntamenti alla stessa ora per lo stesso tecnico: l'app chiede «Vuoi inserirlo lo stesso?» e con OK lo salva (anche nel ticket dettato)
 - link alla cartella dei backup (Google Drive) nelle impostazioni ditta, pulsante «📁 Cartella backup» in Team per Proprietario e Admin
