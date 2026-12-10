@@ -32,3 +32,20 @@ test.describe('uscita',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+
+// già timbrato: il promemoria sul telefono non si mostra (arriva in ritardo) e quello rimasto si toglie
+const oggi=(()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())})();
+test.describe('già timbrato',()=>{
+  test.use({serviceWorkers:'allow',db:seed({as:EMP,docs:[doc('days',EMP.id+'_'+oggi,{uid:EMP.id,date:oggi,in:'08:58',out:'',pause:0,in_src:'server'})]})});
+  test('con l\'entrata già timbrata la notifica «Timbra l\'entrata» non compare',async({page,context})=>{
+    const sw=context.serviceWorkers()[0]?Promise.resolve(context.serviceWorkers()[0]):context.waitForEvent('serviceworker');
+    await page.goto('/');
+    await expect(page.locator('main')).toBeVisible();
+    await expect.poll(()=>page.evaluate(async()=>{const r=await (await caches.open('ptp-stato')).match('stato');return r?r.json():null})).toEqual({date:oggi,in:true,out:false});
+    const w=await sw;
+    expect(await w.evaluate(()=>giaTimbrato('in'))).toBe(true);           // entrata: non si mostra
+    expect(await w.evaluate(()=>giaTimbrato('out'))).toBe(false);         // uscita non ancora timbrata: si mostra
+    expect(await w.evaluate(()=>giaTimbrato('tix1'))).toBe(false);        // gli altri avvisi non cambiano
+    expect(page.errors).toEqual([]);
+  });
+});

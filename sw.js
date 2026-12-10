@@ -1,7 +1,7 @@
 // Service worker: l'app resta apribile anche offline. Rete per prima, cache come riserva.
 // Memorizza solo i file dell'app (stessa origine), mai le chiamate a Supabase.
-const C = 'ptp-pages5';
-const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261209e');
+const C = 'ptp-pages6';
+const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261210');
 // libreria del database dentro l'app (non da un sito esterno): così l'app si apre anche senza internet
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './js/lib/supabase.min.js?v=2.45.4', ...JS];
 self.addEventListener('install', e => {
@@ -40,17 +40,24 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    giaTimbrato(d.tag).then(gia => gia ? chiudi(d.tag) : self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
       const v = l.filter(c => c.visibilityState === 'visible');
-      if (v.length) { v.forEach(c => c.postMessage({ type: 'push', title: d.title, body: d.body })); return; } // app aperta: avviso dentro l'app
+      if (v.length) { v.forEach(c => c.postMessage({ type: 'push', title: d.title, body: d.body, tag: d.tag })); return; } // app aperta: avviso dentro l'app
       return self.registration.showNotification(d.title || 'Presenze & Ticket Pro', {
         body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png',
         tag: d.tag || 'presenze', renotify: true, requireInteraction: true, silent: false,
         vibrate: [400, 150, 400, 150, 800], timestamp: Date.now(), data: { url: d.url || './' }
       });
-    })
+    }))
   );
 });
+// promemoria «Timbra l'entrata/uscita» arrivato quando su questo telefono si è già timbrato (l'app lo segna in ptp-stato): non lo mostriamo
+function giaTimbrato(tag) {
+  if (tag !== 'in' && tag !== 'out') return Promise.resolve(false);
+  const n = new Date(), p = x => String(x).padStart(2, '0'), oggi = n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+  return caches.open('ptp-stato').then(c => c.match('stato')).then(r => r ? r.json() : {}).then(s => s.date === oggi && !!s[tag]).catch(() => false);
+}
+function chiudi(tag) { return self.registration.getNotifications({ tag }).then(l => l.forEach(x => x.close())).catch(() => {}); }
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const u = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
