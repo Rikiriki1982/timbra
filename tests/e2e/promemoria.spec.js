@@ -31,6 +31,26 @@ test.describe('uscita',()=>{
     await expect(page.locator('.md')).toContainText('Timbra uscita');
     expect(page.errors).toEqual([]);
   });
+  test('se l\'uscita manca ancora, secondo avviso 90 minuti dopo (19:30 per le 18:00)',async({page})=>{
+    await page.clock.install({time:new Date('2026-11-02T18:04:00+01:00')});
+    await page.goto('/');
+    await expect(page.locator('main')).toBeVisible();
+    await page.clock.fastForward(60000);                                  // 18:05: primo avviso
+    const md=page.locator('.md');
+    await expect(md).toContainText('Timbra uscita');
+    await md.getByRole('button',{name:'Annulla'}).click();
+    await expect(md).toHaveCount(0);
+    await page.clock.fastForward(84*60000);                               // 19:29: ancora niente
+    await expect(md).toHaveCount(0);
+    await page.clock.fastForward(60000);                                  // 19:30: secondo avviso
+    await expect(md).toContainText('Sei ancora al lavoro? Il tuo orario è finito alle 18:00');
+    await expect(md.locator('input[type=time]')).toHaveValue('18:00');
+    await md.getByRole('button',{name:'Salva uscita'}).click();
+    await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.coll==='days')?.data).toMatchObject({out:'18:00'});
+    await page.clock.fastForward(60*60000);                               // dopo: nessun altro avviso
+    await expect(md).toHaveCount(0);
+    expect(page.errors).toEqual([]);
+  });
 });
 
 // già timbrato: il promemoria sul telefono non si mostra (arriva in ritardo) e quello rimasto si toglie
