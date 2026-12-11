@@ -329,9 +329,12 @@ async function cliHist(nome){const k=cliKey(nome),l=Object.values(S.tix).filter(
    che non ci sono ancora («da completare»). Tipo: privato, azienda o reseller. Si salva nello stesso archivio,
    così i preventivi trovano già indirizzo e dati fiscali. */
 const CTIPI=[['privato','👤 Privato','👤 Privati'],['azienda','🏢 Azienda','🏢 Aziende'],['reseller','🤝 Reseller','🤝 Reseller']],ctN=k=>(CTIPI.find(x=>x[0]===k)||[])[1];
+/* clienti tolti dall'elenco che hanno uno storico: prev/clienti-nascosti {v:[{k,at}]}. I loro ticket restano col nome scritto;
+   il cliente ricompare solo se gli si fa un ticket nuovo (creato dopo la cancellazione) */
+async function cliHid(){try{const v=(await db.doc('prev/clienti-nascosti').get()).data()?.v;return Array.isArray(v)?v.filter(x=>x?.k):[]}catch(e){return null}}
 async function cliAll(){let a=[];try{const v=(await db.doc('prev/clienti').get()).data()?.v;a=(Array.isArray(v)?v:[]).filter(c=>cliKey(c?.nome))}catch(e){}
- const m=new Map(a.map(c=>[cliKey(c.nome),{...c}])),n={};
- Object.values(S.tix).forEach(t=>{const k=cliKey(t.cliente?.nome);if(!k||isInt(k))return;n[k]=(n[k]||0)+1;if(!m.has(k))m.set(k,{nome:t.cliente.nome.replace(/\s+/g,' ').trim(),email:t.cliente.email||'',esecutiva:t.addr||'',nuovo:true})});
+ const m=new Map(a.map(c=>[cliKey(c.nome),{...c}])),n={},h=new Map((await cliHid()||[]).map(x=>[x.k,+x.at||0]));
+ Object.values(S.tix).forEach(t=>{const k=cliKey(t.cliente?.nome);if(!k||isInt(k))return;n[k]=(n[k]||0)+1;if(!m.has(k)&&!(h.has(k)&&(t.created||0)<=h.get(k)))m.set(k,{nome:t.cliente.nome.replace(/\s+/g,' ').trim(),email:t.cliente.email||'',esecutiva:t.addr||'',nuovo:true})});
  return[...m.values()].map(c=>({...c,nt:n[cliKey(c.nome)]||0})).sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'it',{sensitivity:'base'}))}
 const cliTodo=c=>c.nuovo||!ctN(c.tipo);
 function vCli(){if(!S.cli){S.cli={l:null};cliAll().then(l=>{if(S.cli){S.cli.l=l;if(S.tab==='cli')render()}})}
@@ -353,13 +356,19 @@ function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',
  rows.nome.firstChild.replaceWith(nl);
  const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'')};tp.addEventListener('change',upd);upd();
  modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),...Object.values(rows)),
-  [!isNew&&c.nt?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew&&!c.nuovo?E('button',{class:'btn gh er',onclick:()=>ask('Togliere «'+o+'» dall\'elenco clienti? I suoi ticket e preventivi restano.',()=>cliPut(o,null))},'Elimina'):null,cancel(),
+  [!isNew&&c.nt?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew?E('button',{class:'btn gh er',onclick:()=>cliDel(c)},'Elimina'):null,cancel(),
    E('button',{class:'btn',onclick:async ev=>{const v={};for(const k in F)v[k]=F[k].value.replace(/\s+/g,' ').trim();v.prov=v.prov.toUpperCase();
     if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value)return toast('Scegli se è privato, azienda o reseller');
     if(isInt(v.nome))return toast('È la tua ditta: per i lavori interni usa la spunta «🏠 Lavoro interno» nel ticket');
     if(v.piva&&tp.value!=='privato'&&v.piva.replace(/\D/g,'').length!==11&&!confirm('La partita IVA italiana ha 11 cifre. Salvo lo stesso?'))return;
     if(tp.value==='privato'){v.piva='';v.ref='';v.sdi=''}
     ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v}))toast('Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
+/* toglie il cliente dall'elenco. Ticket e preventivi già fatti non si toccano: il nome resta scritto lì e lo storico si legge ancora */
+function cliDel(c){const o=c.nome,nt=c.nt||0;
+ ask('Togliere «'+o+'» dall\'elenco clienti?'+(nt?' I suoi '+(nt===1?'1 ticket resta':nt+' ticket restano')+' com\'erano, col nome scritto, e anche i preventivi. Se gli fai un ticket nuovo, il cliente ricompare.':' I suoi preventivi restano.'),async()=>{
+  if(nt){const h=await cliHid();if(!h)return toast('Senza internet: riprova più tardi');const k=cliKey(o);
+   if(!await run(db.doc('prev/clienti-nascosti').set({v:[...h.filter(x=>x.k!==k),{k,at:Date.now()}]})))return}
+  if(c.nuovo){S.cli=null;render();toast('Cliente tolto dall\'elenco')}else if(await cliPut(o,null))toast('Cliente tolto dall\'elenco')})}
 /* scrive un cliente nell'archivio (rilegge prima, così non cancella le modifiche fatte nel frattempo dai preventivi). val=null lo toglie */
 async function cliPut(old,val){const r=db.doc('prev/clienti');let a;try{const v=(await r.get()).data()?.v;a=Array.isArray(v)?v.slice():[]}catch(e){err(e);return false}
  const ko=cliKey(old),i=ko?a.findIndex(x=>cliKey(x?.nome)===ko):-1;
