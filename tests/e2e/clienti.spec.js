@@ -49,6 +49,43 @@ test.describe('pagina Clienti',()=>{
     expect(page.errors).toEqual([]);
   });
 
+  test('si può eliminare un cliente con storico: i ticket restano, ricompare solo con un ticket nuovo',async({page})=>{
+    await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
+    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    const v=page.locator('#v'),md=page.locator('.md');
+    await expect(v.getByRole('button',{name:'Tutti (3)'})).toBeVisible();
+    await v.locator('.card',{hasText:'Bar Sport'}).click();
+    await md.getByRole('button',{name:'Elimina'}).click();
+    await expect(md).toContainText('1 ticket resta');
+    await md.getByRole('button',{name:'Elimina'}).click();
+    await expect(v.getByRole('button',{name:'Tutti (2)'})).toBeVisible();
+    await expect(v.locator('.card',{hasText:'Bar Sport'})).toHaveCount(0);
+    expect((await tix(page))[0].data.cliente.nome).toBe('Bar Sport');
+    // ricaricando resta nascosto
+    await page.reload();
+    await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
+    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await expect(v.getByRole('button',{name:'Tutti (2)'})).toBeVisible();
+    // ticket nuovo per Bar Sport: il cliente torna nell'elenco
+    await v.getByRole('button',{name:'← Ticket'}).click();
+    await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
+    await md.locator('label.f:has-text("Titolo") input').fill('Stampante');
+    await md.locator('label.f:has-text("Cliente") input').fill('Bar Sport');
+    await md.getByRole('button',{name:'Salva'}).click();
+    await expect.poll(async()=>(await archivio(page)).some(c=>c.nome==='Bar Sport')).toBe(true);
+    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await expect(v.locator('.card',{hasText:'Bar Sport'})).toContainText('🎫 2 ticket');
+    // cliente dell'archivio con ticket: tolto davvero, non ricompare «da completare»
+    await v.locator('.card',{hasText:'Bar Sport'}).click();
+    await md.getByRole('button',{name:'Elimina'}).click();
+    await md.getByRole('button',{name:'Elimina'}).click();
+    await expect.poll(async()=>(await archivio(page)).some(c=>c.nome==='Bar Sport')).toBe(false);
+    await expect(v.locator('.card',{hasText:'Bar Sport'})).toHaveCount(0);
+    expect((await tix(page)).length).toBe(2);
+    expect(page.errors).toEqual([]);
+  });
+
   test('un cliente nuovo scritto nel ticket entra da solo nell\'elenco',async({page})=>{
     await page.goto('/');
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
