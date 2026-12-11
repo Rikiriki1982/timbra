@@ -34,6 +34,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - rapporto di intervento in PDF alla chiusura del ticket (senza prezzi, con cliente, materiale e seriali), da scaricare o mandare al cliente
 - ticket scaduti: notifica a fine giornata, riquadro all'apertura con ripianifica al giorno lavorativo successivo (salta i festivi), altra data, cancella, «più tardi»; l'assegnato può cambiare solo la data
 - foto dei ticket su Google Drive (script di Google finto): collegamento del Proprietario, il tecnico aggiunge ed elimina foto, nel database resta solo l'elenco; senza internet restano in attesa e partono al ritorno della rete
+- pagina «💬 Messaggi»: pulsante con i messaggi nuovi, chat «Timbrature» (solo avvisi, filtro per persona per il titolare) e «Chat interna» separate; nel database chi vede cosa e chi può scrivere
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro
 
 Il risultato si vede su GitHub, scheda **Actions**: ✅ tutto bene, ❌ qualcosa si è rotto.

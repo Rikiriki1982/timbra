@@ -101,6 +101,9 @@ const invite=async b=>{const{data,error}=await sb.functions.invoke('invite-user'
 /* voci del listino dei preventivi per i ticket: solo codice, nome e unità (niente prezzi), dalla funzione listino_voci */
 window.ptpCat={voci:async()=>ck(await sb.rpc('listino_voci'))};
 /* risorse del piano gratuito usate (solo Proprietario e Admin), dalla funzione uso_risorse (step14) */
+/* pagina «💬 Messaggi»: numero di messaggi nuovi per chat (funzione msg_unread) e avviso in tempo reale dei messaggi nuovi */
+window.ptpMsg={unread:async()=>{const r=await sb.rpc('msg_unread');if(r.error)throw new Error(r.error.message);return r.data&&!Array.isArray(r.data)?r.data:{}},
+ watch:f=>{try{sb.channel('rt-msgs'+rid()).on('postgres_changes',{event:'INSERT',schema:'public',table:'msgs'},f).subscribe()}catch(_){}}};
 window.ptpUso=async()=>{const r=await sb.rpc('uso_risorse');if(r.error&&/uso_risorse|function|404|PGRST202/i.test(r.error.message+' '+(r.error.code||'')))throw Object.assign(new Error('manca'),{manca:true});return ck(r)};
 const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:filename.endsWith('.ics')?'text/calendar':filename.endsWith('.pdf')?'application/pdf':'text/csv'}));a.download=filename;document.body.append(a);a.click();a.remove();return'saved'}};
 const hist={day:async id=>ck(await sb.from('days_log').select('at,by_user,action,before,after').eq('day_id',id).order('at',{ascending:false}).limit(100)),

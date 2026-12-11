@@ -1,7 +1,7 @@
 // Service worker: l'app resta apribile anche offline. Rete per prima, cache come riserva.
 // Memorizza solo i file dell'app (stessa origine), mai le chiamate a Supabase.
-const C = 'ptp-pages13';
-const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261210j');
+const C = 'ptp-pages14';
+const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '08-avvio'].map(f => './js/' + f + '.js?v=20261211');
 // libreria del database dentro l'app (non da un sito esterno): così l'app si apre anche senza internet
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './js/lib/supabase.min.js?v=2.45.4', ...JS];
 self.addEventListener('install', e => {
@@ -62,7 +62,8 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const u = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
-    for (const c of l) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+    const pagina = u !== self.registration.scope;   // notifica che porta a una pagina precisa (es. Messaggi)
+    for (const c of l) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return pagina && 'navigate' in c ? c.focus().then(w => (w || c).navigate(u)) : c.focus();
     return self.clients.openWindow(u);
   }));
 });
