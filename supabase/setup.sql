@@ -618,8 +618,9 @@ end $$;
 drop trigger if exists docs_tix_notify on public.docs;
 create trigger docs_tix_notify after insert or update on public.docs for each row execute function public.tix_notify();
 
--- invio di una notifica (chiama la funzione "send-push")
-create or replace function public.push_notify(p_users uuid[], p_admins boolean, p_exclude uuid, p_title text, p_body text, p_tag text default null)
+-- invio di una notifica (chiama la funzione "send-push"); p_url = pagina da aprire toccando la notifica
+drop function if exists public.push_notify(uuid[], boolean, uuid, text, text, text);
+create or replace function public.push_notify(p_users uuid[], p_admins boolean, p_exclude uuid, p_title text, p_body text, p_tag text default null, p_url text default './')
 returns void language plpgsql security definer set search_path = public, extensions as $$
 declare u text; s text;
 begin
@@ -630,10 +631,10 @@ begin
     url := u,
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', s),
     body := jsonb_build_object('users', to_jsonb(coalesce(p_users, '{}'::uuid[])), 'admins', coalesce(p_admins, false),
-                               'exclude', p_exclude, 'title', p_title, 'body', p_body, 'tag', p_tag, 'url', './'));
+                               'exclude', p_exclude, 'title', p_title, 'body', p_body, 'tag', p_tag, 'url', coalesce(p_url, './')));
 exception when others then null;
 end $$;
-revoke execute on function public.push_notify(uuid[], boolean, uuid, text, text, text) from public, anon, authenticated;
+revoke execute on function public.push_notify(uuid[], boolean, uuid, text, text, text, text) from public, anon, authenticated;
 
 -- ogni notifica dell'app diventa anche una notifica push
 create or replace function public.notifications_push() returns trigger
@@ -789,11 +790,20 @@ declare r record;
 begin
   for r in select * from push_due() loop
     perform push_notify(array[r.user_id], false, null, r.title, r.body, r.tag);
+    -- i promemoria di timbratura restano anche nella chat «Timbrature» della pagina Messaggi
+    if r.tag in ('in', 'out') then
+      begin
+        insert into msgs(chat, to_user, body) values ('timbrature', r.user_id, '⏰ ' || r.title || ': ' || r.body);
+      exception when others then null;
+      end;
+    end if;
   end loop;
   for r in delete from push_test where due <= now() returning user_id loop
     perform push_notify(array[r.user_id], false, null, 'Notifica di prova', 'Le notifiche funzionano ✅', 'test');
   end loop;
   delete from push_log where at < now() - interval '10 days';
+  -- chat «Timbrature»: si tengono gli ultimi 90 giorni (la chat interna resta tutta)
+  begin delete from msgs where chat = 'timbrature' and created_at < now() - interval '90 days'; exception when others then null; end;
 end $$;
 revoke execute on function public.push_tick() from public, anon, authenticated;
 select cron.schedule('push-tick', '* * * * *', 'select public.push_tick()');
@@ -1015,6 +1025,129 @@ begin
 end $$;
 revoke execute on function public.uso_risorse() from public, anon;
 grant execute on function public.uso_risorse() to authenticated;
+
+-- 10c) MESSAGGI (pagina «💬 Messaggi»: due chat separate)
+-- Cosa fa:
+--  a) chat «Timbrature»: avvisi automatici. Entrate e uscite (dal telefono, a mano, senza internet) le vedono
+--     Proprietario e Admin, e ognuno vede le sue; i promemoria «Timbra l'entrata/uscita» li vede solo chi li riceve.
+--     Si tengono 90 giorni. Nessuno ci può scrivere dall'app.
+--  b) chat «Interna»: messaggi tra colleghi, visibili a tutti gli utenti attivi; a ogni messaggio
+--     parte la notifica sul telefono degli altri.
+--  c) «letti fino a»: per ogni utente e chat l'ora dell'ultima apertura, per contare i messaggi nuovi.
+create table if not exists public.msgs (
+  id bigint generated always as identity primary key,
+  chat text not null check (chat in ('timbrature', 'interna')),
+  from_user uuid references auth.users(id) on delete set null,   -- null = avviso automatico
+  to_user uuid references auth.users(id) on delete cascade,      -- null = tutti (interna) / Proprietario e Admin (timbrature)
+  body text not null check (length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists msgs_chat_at on public.msgs (chat, created_at desc);
+alter table public.msgs enable row level security;
+drop policy if exists msgs_read on public.msgs;
+create policy msgs_read on public.msgs for select to authenticated using (
+  public.my_role() is not null and (
+    to_user = auth.uid() or from_user = auth.uid()
+    or (to_user is null and (chat = 'interna' or public.my_role() in ('admin', 'super')))));
+drop policy if exists msgs_write on public.msgs;
+create policy msgs_write on public.msgs for insert to authenticated with check (
+  chat = 'interna' and from_user = auth.uid() and to_user is null and public.my_role() is not null);
+
+create table if not exists public.msgs_seen (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  chat text not null,
+  at timestamptz not null default now(),
+  primary key (user_id, chat)
+);
+alter table public.msgs_seen enable row level security;
+drop policy if exists msgs_seen_read on public.msgs_seen;
+create policy msgs_seen_read on public.msgs_seen for select to authenticated using (user_id = auth.uid());
+
+-- l'ora del messaggio la scrive il server
+create or replace function public.msgs_guard() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null then new.created_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists msgs_guard on public.msgs;
+create trigger msgs_guard before insert on public.msgs for each row execute function public.msgs_guard();
+
+-- messaggio nella chat interna: notifica sul telefono a tutti gli altri utenti attivi
+create or replace function public.msgs_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare who text; ids uuid[];
+begin
+  if new.chat <> 'interna' or new.from_user is null then return new; end if;
+  select coalesce(nullif(name, ''), email) into who from profiles where id = new.from_user;
+  select array_agg(id) into ids from profiles where active and id <> new.from_user;
+  if ids is not null then
+    perform push_notify(ids, false, new.from_user, '💬 ' || coalesce(who, 'Messaggio'), new.body, 'chat', './messaggi/?chat=interna');
+  end if;
+  return new;
+exception when others then return new;
+end $$;
+drop trigger if exists msgs_push on public.msgs;
+create trigger msgs_push after insert on public.msgs for each row execute function public.msgs_push();
+
+-- entrate e uscite nella chat «Timbrature» (mai bloccare una timbratura se qualcosa va storto)
+create or replace function public.days_msgs() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare o jsonb; d jsonb := new.data; k text; e uuid; who text; chi text; t text; oggi text;
+begin
+  if new.coll <> 'days' then return null; end if;
+  o := case when tg_op = 'UPDATE' then old.data else '{}'::jsonb end;
+  begin e := (d->>'uid')::uuid; exception when others then return null; end;
+  select coalesce(nullif(name, ''), email) into who from profiles where id = e;
+  if who is null then return null; end if;
+  oggi := to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD');
+  foreach k in array array['in', 'out'] loop
+    if coalesce(d->>k, '') = '' or d->>k = coalesce(o->>k, '') then continue; end if;
+    t := case k when 'in' then 'l''entrata' else 'l''uscita' end;
+    if d->>(k || '_src') = 'server' then
+      t := case k when 'in' then '🟢 ' else '🔴 ' end || who || ' ha timbrato ' || t || ' alle ' || (d->>k);
+    elsif jsonb_typeof(d->'off') = 'object' and d->'off' ? k and (d->>(k || '_by')) = e::text then
+      t := '📴 ' || who || ' ha timbrato ' || t || ' alle ' || (d->>k) || ' senza internet (ora del telefono)';
+    else
+      select coalesce(nullif(name, ''), email) into chi from profiles where id::text = d->>(k || '_by');
+      t := '✏️ ' || who || ': ' || case k when 'in' then 'entrata' else 'uscita' end || ' ' || (d->>k) || ' scritta a mano'
+           || case when chi is not null and (d->>(k || '_by')) <> e::text then ' da ' || chi else '' end;
+    end if;
+    if coalesce(d->>'date', oggi) <> oggi then
+      t := t || ' (giorno ' || to_char((d->>'date')::date, 'DD/MM/YYYY') || ')';
+    end if;
+    insert into msgs(chat, from_user, body) values ('timbrature', e, t);
+  end loop;
+  return null;
+exception when others then return null;
+end $$;
+drop trigger if exists docs_days_msgs on public.docs;
+create trigger docs_days_msgs after insert or update on public.docs for each row execute function public.days_msgs();
+
+-- quanti messaggi nuovi per chat (solo quelli che l'utente può vedere, ultimi 30 giorni, esclusi i propri)
+create or replace function public.msg_unread() returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'timbrature', (select count(*) from msgs m where m.chat = 'timbrature' and m.from_user is distinct from auth.uid()
+       and m.created_at > greatest(now() - interval '30 days', coalesce((select s.at from msgs_seen s where s.user_id = auth.uid() and s.chat = 'timbrature'), '-infinity'))),
+    'interna', (select count(*) from msgs m where m.chat = 'interna' and m.from_user is distinct from auth.uid()
+       and m.created_at > greatest(now() - interval '30 days', coalesce((select s.at from msgs_seen s where s.user_id = auth.uid() and s.chat = 'interna'), '-infinity'))))
+$$;
+revoke all on function public.msg_unread() from public, anon;
+grant execute on function public.msg_unread() to authenticated;
+
+-- chat aperta: segna letti i suoi messaggi
+create or replace function public.msg_seen(p_chat text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or p_chat not in ('timbrature', 'interna') then return; end if;
+  insert into msgs_seen(user_id, chat, at) values (auth.uid(), p_chat, now())
+    on conflict (user_id, chat) do update set at = excluded.at;
+end $$;
+revoke all on function public.msg_seen(text) from public, anon;
+grant execute on function public.msg_seen(text) to authenticated;
+
+do $$ begin alter publication supabase_realtime add table public.msgs; exception when others then null; end $$;
 
 -- 11) PULIZIA di versioni molto vecchie (non fa nulla su un database nuovo)
 drop policy if exists docs_write on public.docs;

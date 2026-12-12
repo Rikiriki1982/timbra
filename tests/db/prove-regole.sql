@@ -351,4 +351,39 @@ do $$ begin
 end $$;
 reset role;
 
+-- messaggi: chat «Timbrature» (avvisi automatici, nessuno ci scrive) e chat «Interna» (tutti)
+insert into public.msgs (chat, from_user, body) values ('timbrature', '00000000-0000-4000-8000-000000000001', 'entrata del titolare');
+do $$ begin
+  assert exists (select 1 from public.msgs where chat = 'timbrature' and from_user = '00000000-0000-4000-8000-000000000002' and body like '🟢 Mario ha timbrato l''entrata alle %'),
+    'la timbratura di Mario deve comparire nella chat Timbrature';
+  assert exists (select 1 from public.msgs where chat = 'timbrature' and body like '✏️ Mario: uscita 23:59 scritta a mano%'), 'l''uscita scritta a mano deve comparire come manuale';
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+insert into public.msgs (chat, from_user, body, created_at) values ('interna', '00000000-0000-4000-8000-000000000002', 'Ciao a tutti', '2000-01-01');
+do $$ begin
+  begin
+    insert into public.msgs (chat, from_user, body) values ('timbrature', '00000000-0000-4000-8000-000000000002', 'finto');
+    assert false, 'nessuno deve poter scrivere nella chat Timbrature';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.msgs (chat, from_user, body) values ('interna', '00000000-0000-4000-8000-000000000001', 'a nome di altri');
+    assert false, 'non si scrive a nome di un collega';
+  exception when insufficient_privilege then null; end;
+  assert not exists (select 1 from public.msgs where body = 'entrata del titolare'), 'il dipendente non vede le timbrature dei colleghi';
+  assert exists (select 1 from public.msgs where chat = 'timbrature' and from_user = '00000000-0000-4000-8000-000000000002'), 'il dipendente vede le sue timbrature';
+  assert (select created_at from public.msgs where body = 'Ciao a tutti') > now() - interval '1 minute', 'l''ora del messaggio la scrive il server';
+end $$;
+reset role;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
+set role authenticated;
+do $$ begin
+  assert exists (select 1 from public.msgs where body = 'Ciao a tutti'), 'il titolare vede la chat interna';
+  assert exists (select 1 from public.msgs where chat = 'timbrature' and from_user = '00000000-0000-4000-8000-000000000002'), 'il titolare vede le timbrature di tutti';
+  assert (public.msg_unread()->>'interna')::int = 1, 'un messaggio nuovo nella chat interna';
+  perform public.msg_seen('interna');
+  assert (public.msg_unread()->>'interna')::int = 0, 'aperta la chat, nessun messaggio nuovo';
+end $$;
+reset role;
+
 select 'Tutte le prove del database sono passate' as esito;
