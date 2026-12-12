@@ -43,6 +43,7 @@ test('completa e invia il rapporto di intervento',async({page})=>{
   await md.getByRole('button',{name:'Chiudi'}).click();
   await page.getByRole('button',{name:/🗄 Archivio/}).click();
   await page.locator('main').getByText('Rete ufficio Rossi').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await md.getByRole('button',{name:'📄 Rapporto PDF al cliente'}).click();
   await expect(md.getByPlaceholder('nome@cliente.it')).toHaveValue('tecnico@rossi.it');
   expect(page.errors).toEqual([]);

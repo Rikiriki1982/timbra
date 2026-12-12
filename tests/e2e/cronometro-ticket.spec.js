@@ -12,6 +12,7 @@ test('avvio, pausa, ripresa e fine lavori con ore precompilate',async({page})=>{
   await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.locator('main').getByText('Caldaia in blocco').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   const md=page.locator('.md'),tix=()=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.id==='t1').data);
   await expect(md).toContainText('⏱️ Cronometro lavori');
   await expect(md).toContainText('Titolare Prova: 30 min · finito');
@@ -29,6 +30,7 @@ test('avvio, pausa, ripresa e fine lavori con ore precompilate',async({page})=>{
   await md.getByRole('button',{name:'Chiudi'}).click();
   await expect(page.locator('main')).toContainText('⏱️ lavoro in corso');
   await page.locator('main').getByText('Caldaia in blocco').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await md.getByRole('button',{name:'⏹ Fine lavori'}).click();
   // si apre il completamento con le ore del cronometro: 1 h 30 min di Mario + 30 min del titolare
   await expect(md).toContainText('dal cronometro');

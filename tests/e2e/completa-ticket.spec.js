@@ -35,6 +35,7 @@ test('completamento con materiale, ore e pagina OneNote',async({page})=>{
   // nel dettaglio (Archivio) si vede il lavoro svolto e si apre la pagina OneNote
   await page.getByRole('button',{name:/🗄 Archivio/}).click();
   await page.locator('main').getByText('Caldaia in blocco').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await expect(md).toContainText('Ore di lavoro: 1 h 30 min');
   await expect(md).toContainText('Valvola di sfiato · 1');
   await expect(md.getByRole('link',{name:'📓 Apri pagina OneNote'})).toHaveAttribute('href',/onedrive\.live\.com/);
@@ -59,6 +60,7 @@ test.describe('dal listino e dal preventivo',()=>{
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
     await page.getByRole('button',{name:'📋 Elenco'}).click();
     await page.locator('main').getByText('Rete ufficio Rossi').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     const md=page.locator('.md');
     await expect(md).toContainText('📦 Materiale previsto (preventivo 7)');
     await expect(md).toContainText('SW8 - Switch 8 porte · 2');
@@ -80,6 +82,7 @@ test.describe('dal listino e dal preventivo',()=>{
     expect((await tix()).rep.mat).toEqual([{d:'SW8 - Switch 8 porte',q:'2',sn:'SN111, SN222',c:'SW8'},{d:'CV5 - Cavo di rete 5 m',q:'1',c:'CV5'}]);
     await page.getByRole('button',{name:/🗄 Archivio/}).click();
     await page.locator('main').getByText('Rete ufficio Rossi').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await expect(md).toContainText('S/N: SN111, SN222');
     expect(page.errors).toEqual([]);
   });

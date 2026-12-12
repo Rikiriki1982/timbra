@@ -9,7 +9,7 @@ let CL=null,CLp=null,CLk='';
 const byNome=(x,y)=>String(x.nome).localeCompare(String(y.nome),'it',{sensitivity:'base'}),cleanN=n=>String(n||'').replace(/\s+/g,' ').trim();
 function clLoad(force){const k=(S.staff[uid]?role:'?');if(k!==CLk){CL=null;CLp=null;CLk=k}/* rilegge quando si conosce il ruolo */if(CL&&!force)return Promise.resolve(CL);if(CLp&&!force)return CLp;
  return CLp=(async()=>{let a=[];try{if(isA()){const v=(await db.doc('prev/clienti').get()).data()?.v;a=Array.isArray(v)?v:[]}else a=window.ptpCli?await ptpCli.nomi()||[]:[]}catch(e){a=CL||[]}
-  const m=new Map();a.forEach(c=>{const k=cliKey(c?.nome);if(k)m.set(k,{nome:cleanN(c.nome),tipo:c.tipo||'',rsl:cleanN(c.rsl),email:c.email||''})});
+  const m=new Map();a.forEach(c=>{const k=cliKey(c?.nome);if(k)m.set(k,{nome:cleanN(c.nome),tipo:c.tipo||'',rsl:cleanN(c.rsl),email:c.email||'',tel:c.tel||'',addr:cliAddr(c)})});
   const h=isA()?new Map(((await cliHid())||[]).map(x=>[x.k,+x.at||0])):new Map();
   // clienti scritti nei ticket e non ancora nell'archivio (come nella pagina Clienti)
   Object.values(S.tix).forEach(t=>{const r=cleanN(t.rsl?.nome);if(r&&!m.has(cliKey(r))&&!h.has(cliKey(r)))m.set(cliKey(r),{nome:r,tipo:'reseller',rsl:''});
@@ -40,7 +40,7 @@ function pickOne(title,items,cb,o){o=o||{};const q=E('input',{type:'search',plac
  const go=v=>{ov.remove();cb(v)},draw=()=>{const raw=cleanN(q.value),w=cmpN(raw),L=items.filter(i=>!w||cmpN(i.nome).includes(w));
   box.replaceChildren(...(o.extra&&!w?[E('button',{class:'opt',onclick:()=>go(o.extra[0])},E('span',{},o.extra[1]))]:[]),
    ...L.map(i=>E('button',{class:'opt',onclick:()=>go(i.nome)},E('span',{},i.nome),i.n!=null?cntB(i.n):null)),
-   o.create?(raw&&!items.some(i=>cliKey(i.nome)===cliKey(raw))?E('button',{class:'opt new',onclick:async()=>{ov.remove();const n=await o.create(raw);if(n)cb(n)}},'+ Crea «'+raw+'»'+(o.where?' '+o.where:'')):E('p',{class:'mu'},L.length||!w?'Non c\'è? Scrivi il nome e premi «+ Crea».':'Nessun risultato')):L.length?null:E('p',{class:'mu'},'Nessun risultato'))};
+   o.none&&!L.length?E('p',{class:'mu'},(w?'Nessun risultato. ':'')+o.none):o.create?(raw&&!items.some(i=>cliKey(i.nome)===cliKey(raw))?E('button',{class:'opt new',onclick:async()=>{ov.remove();const n=await o.create(raw);if(n)cb(n)}},'+ Crea «'+raw+'»'+(o.where?' '+o.where:'')):E('p',{class:'mu'},L.length||!w?'Non c\'è? Scrivi il nome e premi «+ Crea».':'Nessun risultato')):L.length?null:E('p',{class:'mu'},'Nessun risultato'))};
  q.addEventListener('input',draw);draw();$('#ovp')?.remove();document.body.append(ov);if(matchMedia('(min-width:900px)').matches)q.focus()}
 
 /* scelta cliente diretto / reseller + cliente finale (+ ticket aperto): uguale nella Home e nel ticket.
@@ -53,7 +53,7 @@ function selBox(st,o){o=o||{};const el=E('div',{class:'selb'});
   dd=(lab,val,n,bad,fn)=>E('label',{class:'f'},E('span',{},lab),E('button',{type:'button',class:'dd'+(bad?' bad':''),onclick:()=>clLoad().then(fn)},val?E('span',{class:'ddv'},val):E('span',{class:'ph'},CL?'Scegli…':'Carico…'),val&&n!=null?cntB(n):null));
  function draw(){if(o.noRsl)st.mode='dir';const d=st.mode!=='rsl',r=st.rsl,p=o.noRsl?[]:[E('div',{class:'seg'},E('button',{type:'button',class:d?'on':'',onclick:mode('dir')},'Cliente diretto'),E('button',{type:'button',class:d?'':'on',onclick:mode('rsl')},'Tramite reseller'))];
   if(d)p.push(dd('Cliente',st.cli,st.cli?tixFor(st.cli).length:null,st.bad&&!st.cli,()=>pickOne('Cliente',clDir().map(c=>({nome:c.nome,n:tixFor(c.nome).length})),v=>{st.cli=v;auto();draw()},{create:n=>isInt(n)&&o.onPick?(o.onPick(n),null):cliNew(n,'',''),where:'come cliente diretto'})));
-  else{p.push(dd('Reseller',r,r?rslCnt(r):null,st.bad&&!r,()=>pickOne('Reseller',clRsl().map(c=>({nome:c.nome,n:rslCnt(c.nome)})),v=>{st.rsl=v;st.fin='';st.tix='';draw()},{create:n=>cliNew(n,'reseller',''),where:'come reseller'})));
+  else{p.push(dd('Reseller',r,r?rslCnt(r):null,st.bad&&!r,()=>pickOne('Reseller',clRsl().map(c=>({nome:c.nome,n:rslCnt(c.nome)})),v=>{st.rsl=v;st.fin='';st.tix='';draw()},{none:'I reseller nuovi si aggiungono dalla pagina Clienti.'})));
    if(r)p.push(dd('Cliente finale',st.fin==='-'?'Senza cliente finale':st.fin,st.fin?tixFor(st.fin==='-'?'':st.fin,r).length:null,st.bad&&!st.fin,()=>pickOne('Cliente finale',clFin(r).map(c=>({nome:c.nome,n:tixFor(c.nome,r).length})),v=>{st.fin=v;st.bad=0;auto();draw()},{extra:['-','Senza cliente finale (solo '+r+')'],create:n=>cliNew(n,'',r),where:'sotto '+r})))}
   if(o.tix){const L=selTix(st);if(L){const s=E('select',{onchange:()=>{st.tix=s.value}},E('option',{value:''},'Senza ticket'),...L.map(t=>E('option',{value:t.id,selected:st.tix===t.id},t.title)));p.push(fld('Ticket',s))}}
   el.replaceChildren(...p)}
@@ -75,50 +75,143 @@ const gpsTxt=g=>g?'📍 '+g.lat.toFixed(4)+', '+g.lng.toFixed(4)+(g.acc?' (±'+g
 function tixClk(t,a){if(!t||!(isA()||t.uid===uid||(t.assignees||[]).includes(uid)))return Promise.resolve();const c=t.clk?.[uid];
  if((a==='start'&&c?.on)||(a!=='start'&&!c?.on))return Promise.resolve();return db.doc('tix/'+t.id).update({clk_do:a}).catch(()=>{})}
 let wBusy=false;
-async function workStart(st,el){if(wBusy||!selOk(st,el))return;wBusy=true;try{
- const d=st.mode!=='rsl',t=st.tix?S.tix[st.tix]:null,gp=gpsOn()&&S.gpsUse!==false?await gpsGet():null;
- if(gpsOn()&&S.gpsUse!==false&&!gp)toast('Posizione non disponibile: il lavoro parte lo stesso');
- const doc={uid,date:today(),t0:Date.now(),...(d?{cli:st.cli}:{rsl:st.rsl,fin:st.fin==='-'?'':st.fin}),...(t?{tix:t.id,tixT:t.title}:{}),...(gp?{gps:gp}:{}),do:'start'};
+/* ---------- punti GPS (diario): work.cos = [{lat,lng,acc,at,nt}]; il vecchio campo gps vale come primo punto ---------- */
+const coOf=w=>Array.isArray(w?.cos)?w.cos:w?.gps?[{...w.gps,at:w.start||w.t0||0,nt:''}]:[],
+ coTxt=c=>(+c.lat).toFixed(5)+', '+(+c.lng).toFixed(5);
+async function coAdd(){toast('📍 Cerco la posizione…');const g=await gpsGet();if(!g){toast('Posizione non disponibile: controlla che il GPS sia acceso e permesso a Timbra');return null}return{...g,at:Date.now(),nt:''}}
+/* elenco dei punti: ora, coordinate, nome facoltativo (es. Sede 2, antenna), link a Maps, ✕ per toglierlo */
+function coList(a,save){return a.length?E('div',{class:'pts'},...a.map((c,i)=>E('div',{class:'pt'},E('span',{class:'pn'},String(i+1)),
+ E('span',{class:'t'},E('b',{},hmOf(c.at)+' · '+coTxt(c)+(c.acc?' (±'+c.acc+' m)':'')),
+  E('input',{value:c.nt||'',placeholder:'Nome del punto, es. Sede 2, antenna','aria-label':'Nome del punto '+(i+1),onchange:e=>{a[i]={...c,nt:e.target.value.trim()};save(a)}}),
+  E('a',{href:gpsUrl(c),target:'_blank',rel:'noopener'},'🗺️ Apri in Maps')),
+ E('button',{type:'button',class:'hx2','aria-label':'Togli il punto '+(i+1),onclick:()=>ask('Togliere il punto '+(i+1)+' ('+hmOf(c.at)+')?',()=>save(a.filter((_,j)=>j!==i)),'Togli')},'✕')))):null}
+
+/* ---------- lavori ---------- */
+const wTix=w=>w.tixs||(w.tix?[w.tix]:[]);
+async function workStart(st){if(wBusy)return;if(st.who==null)return toast('Scegli il cliente');wBusy=true;try{
+ const ts=st.tx.map(i=>S.tix[i]).filter(Boolean);let cos=st.cos.slice();
+ if(gpsOn()&&!cos.length){const g=await gpsGet();if(g)cos=[{...g,at:Date.now(),nt:''}];else toast('Posizione non disponibile: il lavoro parte lo stesso')}
+ const doc={uid,date:today(),t0:Date.now(),...(st.rsl?{rsl:st.rsl,fin:st.who}:{cli:st.who}),...(ts.length?{tix:ts[0].id,tixT:ts.map(t=>t.title).join(' + '),...(ts.length>1?{tixs:ts.map(t=>t.id)}:{})}:{}),...(cos.length?{cos}:{}),do:'start'};
  if(!await run(db.collection('work').add(doc)))return;
- tixClk(t,'start');S.hs=null;if(gp)setTimeout(()=>toast('Lavoro iniziato · posizione salvata 📍'),300)}finally{wBusy=false}}
-const workDo=(w,a)=>{const t=w.tix&&S.tix[w.tix];run(db.doc('work/'+w.id).update({do:a}));tixClk(t,a==='resume'?'start':'pause')};
-/* Ferma: due domande obbligatorie (ticket chiuso o lasciato aperto, materiale sì/no) */
-function workStop(w){const t=w.tix?S.tix[w.tix]:null,a={t:t?null:'-',m:null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
+ for(const t of ts)await tixClk(t,'start');S.hs=null;toast(gpsOn()&&cos.length&&!st.cos.length?'Lavoro iniziato · coordinate segnate 📍':'Lavoro iniziato')}finally{wBusy=false}}
+const workDo=(w,a)=>{run(db.doc('work/'+w.id).update({do:a}));wTix(w).forEach(i=>tixClk(S.tix[i],a==='resume'?'start':'pause'))};
+/* Ferma: per ogni ticket «chiudi o resta aperto» e poi «hai usato materiale?» (domande obbligatorie) */
+function workStop(w){const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),a={t:{},m:null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
  mat=E('textarea',{rows:3,placeholder:'Es. 2 cavi di rete 5 m, 1 access point'}),
- ch=(k,v,l)=>E('button',{type:'button',class:a[k]===v?'on':'',onclick:()=>{a[k]=v;draw()}},l);
+ ch=(on,fn,l)=>E('button',{type:'button',class:on?'on':'',onclick:()=>{fn();draw()}},l);
  function draw(){body.replaceChildren(
-  t?E('div',{class:'q'},E('b',{},'Ticket «'+t.title+'»'),E('div',{class:'ch'},ch('t','close','✅ Chiudi ticket'),ch('t','open','⏸ Resta aperto'))):null,
-  E('div',{class:'q'},E('b',{},'Hai usato materiale?'),E('div',{class:'ch'},ch('m','si','Sì'),ch('m','no','No'))),
-  a.m==='si'?fld('Materiale usato',mat):null);ok.disabled=!(a.t&&a.m)}
+  ...ts.map(t=>E('div',{class:'q'},E('b',{},'Ticket «'+t.title+'»'),E('div',{class:'ch'},ch(a.t[t.id]==='close',()=>a.t[t.id]='close','✅ Chiudi ticket'),ch(a.t[t.id]==='open',()=>a.t[t.id]='open','⏸ Resta aperto')))),
+  E('div',{class:'q'},E('b',{},'Hai usato materiale?'),E('div',{class:'ch'},ch(a.m==='si',()=>a.m='si','Sì'),ch(a.m==='no',()=>a.m='no','No'))),
+  a.m==='si'?fld('Materiale usato',mat):null);ok.disabled=!(ts.every(t=>a.t[t.id])&&a.m)}
  ok.onclick=async()=>{const txt=mat.value.trim();if(a.m==='si'&&!txt)return toast('Scrivi il materiale usato');ok.disabled=true;
-  const used=a.m==='si',min=Math.max(1,wMin(w));close();
-  if(!await run(db.doc('work/'+w.id).update({do:'stop',mat:used?{used:true,txt}:{used:false},...(t?{tixDone:a.t==='close'}:{})})))return;
-  if(t)try{const f={...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id},r=f.rep||{},m=[...(r.mat||[]),...(used?[{d:txt}]:[])];
-   if(a.t==='close')await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),rep:{...r,mat:m,min:Math.max(+r.min||0,clkMin(f),min),...(m.length?{}:{noMat:true}),by:uid,at:Date.now()}});
-   else{await tixClk(f,'pause');if(used)await db.doc('tix/'+t.id).update({rep:{...r,mat:m}})}}catch(e){err(e)}
-  toast((a.t==='close'?'Ticket chiuso · ':t?'Il ticket resta aperto · ':'')+(used?'materiale salvato ✅':'nessun materiale ✅'))};
+  const used=a.m==='si',min=Math.max(1,wMin(w)),nc=ts.filter(t=>a.t[t.id]==='close'),mt=nc[0]||ts[0];close();
+  if(!await run(db.doc('work/'+w.id).update({do:'stop',mat:used?{used:true,txt}:{used:false},...(ts.length?{tixDone:a.t[ts[0].id]==='close'}:{}),...(ts.length>1?{tixDn:Object.fromEntries(ts.map(t=>[t.id,a.t[t.id]==='close']))}:{})})))return;
+  // il materiale va su un solo ticket (il primo chiuso, altrimenti il primo): così non si conta due volte
+  for(const t of ts)try{const f={...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id},r=f.rep||{},m=[...(r.mat||[]),...(used&&t===mt?[{d:txt}]:[])];
+   if(a.t[t.id]==='close')await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),rep:{...r,mat:m,min:Math.max(+r.min||0,clkMin(f),ts.length===1?min:0),...(m.length?{}:{noMat:true}),by:uid,at:Date.now()}});
+   else{await tixClk(f,'pause');if(used&&t===mt)await db.doc('tix/'+t.id).update({rep:{...r,mat:m}})}}catch(e){err(e)}
+  toast((nc.length===1?'Ticket chiuso · ':nc.length?nc.length+' ticket chiusi · ':ts.length?(ts.length===1?'Il ticket resta aperto · ':'I ticket restano aperti · '):'')+(used?'materiale salvato ✅':'nessun materiale ✅'))};
  modal('Cosa vuoi fare?',body,[cancel(),ok]);draw()}
+
+/* ---------- testo più grande: 3 misure (A+), ricordate su questo telefono ---------- */
+const AAZ=[1,1.12,1.25];let aaI=0;try{aaI=+localStorage.getItem('ptp-aa')||0}catch(e){}
+function aaSet(){const v=document.getElementById('v');if(v)v.style.setProperty('--zm',AAZ[aaI]||1);const b=document.getElementById('aa');if(b)b.textContent=aaI===2?'A−':'A+'}
+function aaNext(){aaI=(aaI+1)%3;try{localStorage.setItem('ptp-aa',aaI)}catch(e){}aaSet();toast(['Testo normale','Testo grande','Testo molto grande'][aaI])}
+/* tastiera: non si apre mai da sola; si chiude con Invio, scorrendo la pagina o scegliendo un nome */
+const hideKb=()=>{const a=document.activeElement;if(a&&a.matches&&a.matches('input[type=search],.hq'))a.blur()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.hq,input[type=search]')){e.preventDefault();hideKb()}});
+document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('input,textarea')))hideKb()},{passive:true});
+document.addEventListener('wheel',hideKb,{passive:true});
+
+/* ---------- scheda dal basso (tocco su un nome o un ticket): dati + «✓ Scegli» o «Apri» + «Chiudi» ---------- */
+function pvSheet(title,sub,rows,act,extra){modal(title,E('div',{class:'pvs'},sub?E('div',{class:'sub'},sub):null,
+  rows.filter(r=>r&&r[1]!=null&&r[1]!=='').length?E('dl',{},...rows.filter(r=>r&&r[1]!=null&&r[1]!=='').flatMap(([k,v])=>[E('dt',{},k),E('dd',{},v)])):null,extra||null,
+  E('div',{class:'pvb'},E('button',{class:'btn',onclick:()=>{close();act[1]()}},act[0]),E('button',{class:'btn gh',onclick:close},'Chiudi'))),[])}
 
 /* ---------- HOME ---------- */
 function vHome(){const n=new Date(),d=S.days[uid+'_'+today()],nh=reqsOn(uid,today()).filter(q=>!hrly(q)),ab=nh.filter(q=>q.status==='approved')[0],lv=ab||nh[0],hp=hpOn(uid,today()),hn=holName(today());
- const timb=E('div',{class:'card hero'},E('div',{class:'top'},E('span',{class:'mu'},n.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})),E('b',{class:'clk',id:'clk'},hm(n))),
+ const inS=!!d?.in&&!d?.out,pill=E('span',{class:'hpill'+(inS?'':' off')},E('i',{}),inS?'In servizio · '+fHM(Math.max(0,(mn(hm(n))-mn(d.in))/60)):d?.out?'Uscita alle '+tmR(d,'out'):'Fuori servizio');
+ const ed=isA()||S.staff[uid]?.canEditPast===true,w=rslOn()?myWork():null;
+ const timb=E('div',{class:'card hero hx'},E('div',{class:'row sp'},pill,P('canPunch')?null:E('span',{class:'mu'},'Timbratura non attiva')),
+  E('b',{class:'hclk',id:'clk'},hmsN(n)),E('div',{class:'hdate'},n.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})),
   ab?E('div',{class:'tag '+ab.type,style:'background:var(--'+(ab.type==='ferie'?'fe':ab.type==='malattia'?'ma':'pe')+')'},'Oggi: '+TL[ab.type]):null,
   hn?E('p',{class:'mu'},'🎉 Oggi è festa ('+hn+'): niente promemoria di timbratura.'):!sch(uid,today())&&P('canPunch')?E('p',{class:'mu'},'Oggi per te è un giorno di riposo: niente promemoria di timbratura.'):null,
   hp?E('div',{class:'cw',style:'margin:8px 0;font-weight:600'},'🕓 '+hpTxt(hp,sch(uid,today()))):null,
   lv?E('p',{class:'mu'},'Sei in '+TL[lv.type].toLowerCase()+(lv.status==='pending'?' (richiesta in attesa)':'')+(lv.to>today()?' fino al '+new Date(lv.to+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})+' incluso':'')+': non ti chiedo di timbrare.'):null,
   E('div',{class:'stats'},stat('Entrata',d?.in?tmR(d,'in'):'--:--'),stat('Uscita',d?.out?tmR(d,'out'):'--:--'),stat('Ore nette',d?.out?fHM(net(d)):'—')),
   P('canPunch')?null:E('p',{class:'mu'},role==='super'?'Hai scelto di non timbrare. Puoi riattivarlo dalla scheda Team, nella tua scheda.':'La timbratura non è abilitata per il tuo profilo. Contatta un amministratore.'),
-  E('div',{class:'big'},E('button',{class:'btn ok',disabled:!!d?.in||!P('canPunch'),onclick:punchIn},'🟢 Timbra entrata'),E('button',{class:'btn er',disabled:!d?.in||!!d?.out||!P('canPunch'),onclick:punchOut},'🔴 Timbra uscita')));
+  E('div',{class:'big'},E('button',{class:'btn ok',disabled:!!d?.in||!P('canPunch'),onclick:punchIn},'🟢 Timbra entrata'),E('button',{class:'btn er',disabled:!d?.in||!!d?.out||!P('canPunch'),onclick:punchOut},'🔴 Timbra uscita')),
+  rslOn()&&!matchMedia('(min-width:900px)').matches?E('button',{class:'hwide hcr',onclick:()=>$('#hsec')?.scrollIntoView({behavior:'smooth',block:'start'})},w?'⏱️ Vai al lavoro in corso ↓':'📍 Timbra per cliente o reseller ↓'):null,
+  P('canPunch')?E('button',{class:'hwide hgh',onclick:()=>ed?editDay(uid,today()):chgModal(today())},ed?'✏️ Modifica timbratura di oggi':'✏️ Chiedi una modifica di oggi'):null);
  if(!rslOn())return E('div',{class:'home'},E('div',{},timb));
- const w=myWork();return E('div',{class:'home'},E('div',{},timb),E('div',{},w?vWork(w):vPick()))}
-function vPick(){const st=S.hs||(S.hs=selNew()),box=selBox(st,{tix:true});
- return E('div',{class:'card'},E('h3',{},'Timbra per cliente o reseller'),box,
-  gpsOn()?E('div',{class:'row',style:'margin-bottom:10px'},E('button',{type:'button',class:'gps'+(S.gpsUse!==false?' on':''),'aria-pressed':S.gpsUse!==false?'true':'false',onclick:()=>{S.gpsUse=S.gpsUse===false;render()}},'📍 GPS '+(S.gpsUse!==false?'attivo':'spento'))):null,
-  E('div',{class:'go'},E('button',{class:'btn',onclick:()=>workStart(st,box)},'▶ Inizia lavoro')))}
-function vWork(w){const t=w.tix&&S.tix[w.tix],on=!!w.on||!w.start;
- return E('div',{class:'card work'+(on?'':' paused')},E('div',{class:'row sp'},E('span',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu'},'Inizio '+hmOf(w.start||w.t0))),
-  E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{},'↳ '+wWho(w)):null,
-  E('div',{style:'margin-top:6px'},E('span',{class:'pill'},t?'🎫 '+t.title:w.tixT?'🎫 '+w.tixT:'Senza ticket'),w.gps?E('span',{class:'pill'},gpsTxt(w.gps)):null),
+ return E('div',{class:'home'},E('div',{},timb),E('div',{},w?vWork(w):vPick()))}
+const hmsN=n=>hm(n)+':'+pad(n.getSeconds());
+setInterval(()=>{const c=document.getElementById('clk');if(c)c.textContent=hmsN(new Date())},1000);
+
+/* ricerca unica per iniziali: ogni parola scritta è l'inizio di una parola del nome, oppure le iniziali di seguito («fc» = Farmacia Centrale) */
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function hitN(name,q){const w=nrm(name).split(/[^a-z0-9]+/).filter(Boolean),qs=nrm(q).trim().split(/\s+/).filter(Boolean);if(!qs.length)return true;
+ if(qs.every(x=>w.some(y=>y.startsWith(x))))return true;return qs.length===1&&qs[0].length>1&&w.map(y=>y[0]).join('').startsWith(qs[0])}
+const hlN=(name,q)=>{const qs=nrm(q).trim().split(/\s+/).filter(Boolean);return String(name).split(/(\s+)/).map(p=>{const k=qs.find(x=>nrm(p).startsWith(x));return k?[E('mark',{},p.slice(0,k.length)),p.slice(k.length)]:p}).flat()};
+/* tipo: r = reseller, f = cliente finale (sotto un reseller che c'è), d = cliente diretto */
+const cTyp=c=>c.tipo==='reseller'?'r':c.rsl&&clRsl().some(r=>cliKey(r.nome)===cliKey(c.rsl))?'f':'d',
+ cRsl=c=>(clRsl().find(r=>cliKey(r.nome)===cliKey(c.rsl))||{}).nome||c.rsl,
+ cTix=c=>cTyp(c)==='r'?rslCnt(c.nome):cTyp(c)==='f'?tixFor(c.nome,cRsl(c)).length:tixFor(c.nome).length,
+ BDG={r:['b-r','Reseller'],d:['b-d','Diretto'],f:['b-f','Finale']};
+const hsNew=()=>({q:'',rsl:'',who:null,tx:[],cos:[]});
+/* usati di recente: dai miei ultimi lavori */
+function hsRecent(){const out=[],seen=new Set();Object.values(S.work||{}).filter(w=>w.uid===uid).sort((a,b)=>(b.start||b.t0||0)-(a.start||a.t0||0)).forEach(w=>{
+ const n=w.rsl?(w.fin||w.rsl):w.cli,c=(CL||[]).find(x=>cliKey(x.nome)===cliKey(n));if(c&&!seen.has(cliKey(n))&&out.length<3){seen.add(cliKey(n));out.push(c)}});return out}
+function hsItem(c,q,st,draw){const t=cTyp(c),k=cTix(c),nf=t==='r'?clFin(c.nome).length:0;
+ return E('button',{type:'button',class:'hit',onclick:()=>{hideKb();hsCard(c,st,draw)}},E('span',{class:'hic'},t==='r'?'🏢':t==='f'?'🏪':'🏬'),
+  E('span',{class:'t'},E('b',{},...hlN(c.nome,q)),E('small',{},t==='r'?nf+(nf===1?' cliente finale':' clienti finali'):t==='f'?'Cliente finale di '+cRsl(c):'Cliente diretto'),
+   E('span',{class:'tags'},E('span',{class:'bdg '+BDG[t][0]},BDG[t][1]),k?E('span',{class:'hcnt'},k+(k===1?' ticket aperto':' ticket aperti')):null)))}
+function hsPick(c,st){const t=cTyp(c);st.q='';st.tx=[];st.cos=st.cos||[];
+ if(t==='r'){st.rsl=c.nome;st.who=null;return}
+ st.rsl=t==='f'?cRsl(c):'';st.who=c.nome;hsAuto(st)}
+function hsAuto(st){const L=tixFor(st.who,st.rsl);st.tx=L.length===1?[L[0].id]:[];if(L.length===1)toast('Collegato al ticket «'+L[0].title+'»');else if(L.length>1)toast(L.length+' ticket aperti: tocca quelli che fai')}
+/* tocco su un nome: scheda con i dati e «✓ Scegli» (il dito non copre le scritte) */
+function hsCard(c,st,draw){const t=cTyp(c),L=t==='r'?[]:tixFor(c.nome,t==='f'?cRsl(c):'');
+ pvSheet((t==='r'?'🤝 ':'')+c.nome,{r:'Reseller',d:'Cliente diretto',f:'Cliente finale di '+cRsl(c)}[t],[
+  t==='r'?['Clienti finali',String(clFin(c.nome).length)]:null,['Ticket aperti',t==='r'?String(rslCnt(c.nome)):L.length?L.map(x=>x.title).join(' · '):'Nessuno'],
+  ['Indirizzo',c.addr||''],['Telefono',c.tel||''],['Email',c.email||'']],['✓ Scegli',()=>{hsPick(c,st);draw()}])}
+/* cliente nuovo con un reseller: il reseller si sceglie solo tra quelli che ci sono (i reseller nuovi si aggiungono dalla pagina Clienti) */
+function hsRslPick(n,st,draw){pickOne('Di quale reseller è «'+n+'»?',clRsl().map(c=>({nome:c.nome,n:rslCnt(c.nome)})),async r=>{const v=await cliNew(n,'',r);if(v){st.q='';st.rsl=r;st.who=v;st.tx=[];draw()}})}
+function vPick(){const st=S.hs||(S.hs=hsNew()),el=E('div',{class:'card hsec',id:'hsec'}),foc=document.activeElement?.id==='hq'?document.activeElement.selectionStart:null;
+ const draw=()=>{if(S.hs!==st)return render();el.replaceChildren(...hsBody(st,draw).filter(Boolean));if(foc!=null&&st.who==null){const i=el.querySelector('#hq');if(i)queueMicrotask(()=>{i.focus();try{i.setSelectionRange(foc,foc)}catch(e){}})}};
+ draw();const c0=CL;clLoad().then(l=>{if(l!==c0&&el.isConnected)draw()});return el}
+function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reseller')],chip=(ic,lab,v,fn,al)=>E('div',{class:'hchip'},E('span',{class:'hic'},ic),E('span',{class:'t'},E('small',{},lab),E('b',{},v)),E('button',{type:'button',class:'hx2','aria-label':al,onclick:()=>{fn();draw()}},'✕'));
+ if(st.rsl)out.push(chip('🏢','Reseller',st.rsl,()=>Object.assign(st,hsNew(),{cos:st.cos}),'Togli il reseller'));
+ if(st.who!=null){const L=tixFor(st.who,st.rsl),tg=id=>{st.tx=!id?[]:st.tx.includes(id)?st.tx.filter(x=>x!==id):[...st.tx,id];draw()};
+  out.push(chip(st.rsl?'🏪':'🏬',st.rsl?'Cliente finale':'Cliente diretto',st.who||'Senza cliente finale',()=>{st.who=null;st.tx=[]},'Cambia cliente'),
+   E('span',{class:'hlab'},'🎫 Ticket'+(L.length>1?' · puoi sceglierne più di uno':'')),
+   E('div',{class:'htk'},E('button',{type:'button',class:st.tx.length?'':'on','aria-pressed':String(!st.tx.length),onclick:()=>tg('')},'Senza ticket'),
+    ...L.map(t=>E('button',{type:'button',class:st.tx.includes(t.id)?'on':'','aria-pressed':String(st.tx.includes(t.id)),onclick:()=>tg(t.id)},(st.tx.includes(t.id)?'✓ ':'')+t.title))),
+   coList(st.cos,a=>{st.cos=a;draw()}),
+   E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c){st.cos=[...st.cos,c];toast('📍 Punto '+st.cos.length+' segnato')}draw()}},'📍 Segna coordinate'+(st.cos.length?' · altro punto':'')),
+    E('small',{class:'mu'},gpsOn()?'il primo si segna da solo a «Inizia lavoro»':'solo se ti servono')),
+   E('button',{class:'hgo',onclick:()=>workStart(st)},'▶ Inizia lavoro'));return out}
+ const q=st.q.trim(),qi=E('input',{type:'search',id:'hq',class:'hq',autocomplete:'off',enterkeyhint:'done',placeholder:'Scrivi le iniziali… es. Fa, Te, Ho',value:st.q}),res=E('div',{});
+ const list=()=>{const q=st.q.trim(),r=[];if(!CL){res.replaceChildren(E('p',{class:'mu'},'⏳ Carico i clienti…'));return}
+  const base=st.rsl?clFin(st.rsl):CL.filter(c=>!isInt(c.nome)),M=base.filter(c=>hitN(c.nome,q)),it=c=>hsItem(c,q,st,draw);
+  if(!q&&!st.rsl){const R=hsRecent();if(R.length)r.push(E('div',{class:'hgrp'},'Usati di recente'),E('div',{class:'hres'},...R.map(it)));
+   r.push(E('p',{class:'hint2'},'Tocca un nome: vedi la scheda e poi premi «Scegli». Bastano 2 lettere: «fa» trova Farmacia e Fast Moto, «fc» trova Farmacia Centrale.'))}
+  else{if(st.rsl&&!q)r.push(E('div',{class:'hres'},E('button',{type:'button',class:'hit',onclick:()=>{st.who='';st.tx=[];hsAuto(st);draw()}},E('span',{class:'hic'},'➖'),E('span',{class:'t'},E('b',{},'Senza cliente finale'),E('small',{},'Il lavoro va solo a '+st.rsl)))));
+   [['r','Reseller'],['d','Clienti diretti'],['f',st.rsl?'Suoi clienti finali':'Clienti finali (sotto un reseller)']].forEach(([t,l])=>{const X=M.filter(c=>cTyp(c)===t);if(X.length)r.push(E('div',{class:'hgrp'},l+' · '+X.length),E('div',{class:'hres'},...X.slice(0,30).map(it)))});
+   if(q&&!M.length)r.push(E('p',{class:'hint2'},'Nessun nome trovato con «'+q+'».'));
+   if(q&&!base.some(c=>cliKey(c.nome)===cliKey(q))){const nw=(lab,sub,fn)=>E('button',{type:'button',class:'hit new',onclick:fn},E('span',{class:'hic'},'➕'),E('span',{class:'t'},E('b',{},lab),E('small',{},sub)));
+    r.push(E('div',{class:'hgrp'},'Non c\'è?'),E('div',{class:'hres'},...(st.rsl?[nw('Crea «'+q+'»','Va da solo sotto '+st.rsl,async()=>{const v=await cliNew(q,'',st.rsl);if(v){st.q='';st.who=v;st.tx=[];draw()}})]:
+     [nw('Crea «'+q+'»','Cliente senza reseller',async()=>{const v=await cliNew(q,'','');if(v){st.q='';st.rsl='';st.who=v;st.tx=[];draw()}}),
+      ...(clRsl().length?[nw('Crea «'+q+'» con un reseller','Poi scegli il reseller tra quelli che ci sono',()=>hsRslPick(q,st,draw))]:[])])))}}
+  res.replaceChildren(...r)};
+ qi.addEventListener('input',()=>{st.q=qi.value;list()});list();
+ out.push(E('label',{class:'hlab',for:'hq'},'🔍 '+(st.rsl?'Cerca il cliente finale':'Cerca cliente o reseller')),qi,res);return out}
+function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
+ return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu'},'Inizio '+hmOf(w.start||w.t0))),
+  E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
+  E('div',{class:'htk'},...(ts.length?ts.map((i,k)=>E('button',{type:'button',class:'on ro',tabindex:'-1'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket'))):[E('button',{type:'button',class:'on ro',tabindex:'-1'},'Senza ticket')])),
+  coList(cos,save),
+  E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c&&await save([...cos,c]))toast('📍 Punto '+(cos.length+1)+' segnato');e.target.disabled=false}},'📍 Segna coordinate'+(cos.length?' · nuovo punto':''))),
   E('div',{class:'crono',id:'wcrono'},clkHms(wMs(w))),
   E('div',{class:'big'},on?E('button',{class:'btn wa',onclick:()=>workDo(w,'pause')},'⏸ Pausa'):E('button',{class:'btn ok',onclick:()=>workDo(w,'resume')},'▶ Riprendi'),E('button',{class:'btn er',onclick:()=>workStop(w)},'⏹ Ferma')))}
 const clkHms=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
@@ -144,7 +237,7 @@ function vRepA(){if(!isA())return E('div',{});const L=repaList(),sel=S.rsel||(S.
   return E('div',{class:'card'},E('div',{class:'gh2'},E('input',{type:'checkbox',class:'ck',checked:all,'aria-label':'Seleziona tutto '+g.nome,onchange:e=>{g.L.forEach(w=>e.target.checked?sel.add(w.id):sel.delete(w.id));S.rq=null;render()}}),
     E('h3',{},(g.rsl?'🤝 ':'')+g.nome),E('span',{class:'mu'},fmtMin(g.L.reduce((a,w)=>a+wMin(w),0))),E('button',{class:'btn sm',disabled:!ns.length,onclick:()=>repaSend(ns)},'✉️ Invia'+(ns.length?' ('+ns.length+')':''))),
    ...g.L.map(w=>E('div',{class:'wr'},E('input',{type:'checkbox',class:'ck',checked:sel.has(w.id),'aria-label':'Seleziona lavoro del '+dL(wDate(w)),onchange:e=>{e.target.checked?sel.add(w.id):sel.delete(w.id);S.rq=null;render()}}),
-    E('span',{},dS(wDate(w))),E('span',{class:'wt'},g.rsl?E('span',{class:w.fin?'':'mu'},wWho(w)):null,E('span',{class:'mu'},[w.tixT?'🎫 '+w.tixT:'',nm(w.uid),w.inv?'✉️ inviato':''].filter(Boolean).join(' · '))),
+    E('span',{},dS(wDate(w))),E('span',{class:'wt'},g.rsl?E('span',{class:w.fin?'':'mu'},wWho(w)):null,E('span',{class:'mu'},[w.tixT?'🎫 '+w.tixT:'',nm(w.uid),coOf(w).length?'📍 '+coOf(w).length+(coOf(w).length===1?' punto':' punti'):'',w.inv?'✉️ inviato':''].filter(Boolean).join(' · '))),
     E('b',{},fmtMin(wMin(w))),E('button',{class:'send',title:'Invia solo questo','aria-label':'Invia solo questo',onclick:()=>repaSend([w])},'✉️'))))};
  const dir=[...G.values()].filter(g=>!g.rsl).sort(byNome),rs=[...G.values()].filter(g=>g.rsl).sort(byNome);
  return E('div',{class:'pcw'},E('div',{class:'row sp'},E('h2',{},'🏢 Report aziende'),msel),
@@ -155,23 +248,27 @@ function vRepA(){if(!isA())return E('div',{});const L=repaList(),sel=S.rsel||(S.
   L.length?E('div',{class:'bar'},E('span',{},E('b',{},String(sel.size)),' selezionati · '+fmtMin(tot)),E('button',{class:'btn',disabled:!sel.size,onclick:()=>repaSend(L.filter(w=>sel.has(w.id)))},'✉️ Invia selezionati')):null,
   E('p',{class:'mu'},'Separato dal Report timbrature.'))}
 /* PDF per chi paga: data, cliente finale, ticket, tecnico, ore */
-function azPdf(nome,ws,isR){const d=pdfNew(),M=40,MW=d.W-2*M;d.page();const ds=ws.map(wDate).sort();
+function azPdf(nome,ws,isR,co){const d=pdfNew(),M=40,MW=d.W-2*M;d.page();const ds=ws.map(wDate).sort();
  let y=pdfHead(d,'Report lavori',(isR?'Reseller: ':'Cliente: ')+nome+' · dal '+dL(ds[0])+' al '+dL(ds[ds.length-1]));
  const cols=isR?[{h:'Data',w:62},{h:'Cliente finale',w:150},{h:'Ticket / lavoro',w:MW-62-150-95-60},{h:'Tecnico',w:95},{h:'Ore',w:60,al:'r'}]:[{h:'Data',w:62},{h:'Ticket / lavoro',w:MW-62-110-60},{h:'Tecnico',w:110},{h:'Ore',w:60,al:'r'}];
  const L=ws.slice().sort((a,b)=>wDate(a).localeCompare(wDate(b)));
  y=pdfTable(d,y,cols,[...L.map((w,i)=>({c:[dL(wDate(w)),...(isR?[w.fin||'—']:[]),w.tixT||'Lavoro',nm(w.uid),fmtMin(wMin(w))],fill:i%2?'#f8f9fc':null})),{c:['Totale',...(isR?['']:[]),'','',fmtMin(L.reduce((a,w)=>a+wMin(w),0))],b:1,fill:'#e8ebf5'}]);
- const mt=L.filter(w=>w.mat?.used&&w.mat.txt);if(mt.length){y+=18;d.text(M,y,'Materiale usato',10.5,{b:1,c:'#4f46e5'});y+=14;mt.forEach(w=>pdfWrap(dL(wDate(w))+': '+w.mat.txt,9,0,MW).forEach(l=>{d.text(M,y,l,9,{c:'#1a2233'});y+=12}))}
- return d.build(pdfFoot)}
+ const mt=L.filter(w=>w.mat?.used&&w.mat.txt);if(mt.length){y+=18;d.text(M,y,'Materiale usato',10.5,{b:1,c:'#4f46e5'});y+=14;mt.forEach(w=>pdfWrap(dL(wDate(w))+': '+w.mat.txt,9,0,MW).forEach(l=>{need();d.text(M,y,l,9,{c:'#1a2233'});y+=12}))}
+ // diario GPS: ogni punto è un link che apre Google Maps
+ const gl=co?L.filter(w=>coOf(w).length):[];if(gl.length){y+=18;need(40);d.text(M,y,'Coordinate GPS (tocca un punto per aprirlo in Maps)',10.5,{b:1,c:'#4f46e5'});y+=14;
+  gl.forEach(w=>{need(30);d.text(M,y,dL(wDate(w))+(isR&&w.fin?' · '+w.fin:'')+(w.tixT?' · '+w.tixT:''),9,{b:1,c:'#1a2233'});y+=12;
+   coOf(w).forEach((c,i)=>{need();const t=(i+1)+'. '+hmOf(c.at)+(c.nt?' · '+c.nt:'')+' · '+coTxt(c)+' · apri in Maps';d.text(M+10,y,t,9,{c:'#1d4ed8'});d.link(M+8,y-9,Math.min(MW-8,pdfW(t,9)+4),12,gpsUrl(c));y+=12});y+=4})}
+ return d.build(pdfFoot);function need(h){if(y>d.H-70-(h||12)){d.page();y=50}}}
 function repaSend(ws){const G=new Map();ws.forEach(w=>{const k=(w.rsl?'r:':'d:')+cliKey(wPayer(w));if(!G.has(k))G.set(k,{nome:wPayer(w),rsl:!!w.rsl,L:[]});G.get(k).L.push(w)});
- const gs=[...G.values()];if(gs.length===1)return repaOne(gs[0]);
- modal('✉️ Invia report',E('div',{},E('p',{class:'mu'},'Un PDF per ognuno: premi «Invia» su ciascuno.'),...gs.map(g=>E('div',{class:'li'},E('div',{},E('b',{},(g.rsl?'🤝 ':'')+g.nome),E('span',{class:'mu'},g.L.length+(g.L.length===1?' lavoro':' lavori')+' · '+fmtMin(g.L.reduce((a,w)=>a+wMin(w),0)))),E('button',{class:'btn sm',onclick:()=>repaOne(g)},'✉️ Invia')))),[E('button',{class:'btn gh',onclick:close},'Chiudi')])}
-async function repaOne(g){await clLoad();const c=(CL||[]).find(x=>cliKey(x.nome)===cliKey(g.nome))||{},az=cf().name,fn=('Report lavori - '+g.nome).replace(/[\\/:*?"<>|]+/g,'-').slice(0,100)+'.pdf',
+ const gs=[...G.values()],cb=E('input',{type:'checkbox',checked:rulesOf().gpsRep===true});if(gs.length===1)return repaOne(gs[0]);
+ modal('✉️ Invia report',E('div',{},E('p',{class:'mu'},'Un PDF per ognuno: premi «Invia» su ciascuno.'),ws.some(w=>coOf(w).length)?E('label',{class:'tgl'},cb,'📍 Includi coordinate GPS (solo per questo invio)'):null,...gs.map(g=>E('div',{class:'li'},E('div',{},E('b',{},(g.rsl?'🤝 ':'')+g.nome),E('span',{class:'mu'},g.L.length+(g.L.length===1?' lavoro':' lavori')+' · '+fmtMin(g.L.reduce((a,w)=>a+wMin(w),0)))),E('button',{class:'btn sm',onclick:()=>repaOne(g,cb.checked)},'✉️ Invia')))),[E('button',{class:'btn gh',onclick:close},'Chiudi')])}
+async function repaOne(g,co0){await clLoad();const hasCo=g.L.some(w=>coOf(w).length),coB=E('input',{type:'checkbox',checked:co0??rulesOf().gpsRep===true});const c=(CL||[]).find(x=>cliKey(x.nome)===cliKey(g.nome))||{},az=cf().name,fn=('Report lavori - '+g.nome).replace(/[\\/:*?"<>|]+/g,'-').slice(0,100)+'.pdf',
  em=E('input',{type:'email',value:c.email||'',placeholder:'nome@cliente.it'}),sb=E('input',{value:'Report lavori – '+(az||'')}),
  tx=E('textarea',{rows:6},'Gentile '+g.nome+',\n\nin allegato il riepilogo dei lavori svolti ('+g.L.length+(g.L.length===1?' lavoro':' lavori')+', '+fmtMin(g.L.reduce((a,w)=>a+wMin(w),0))+').\n\nCordiali saluti'+(az?'\n'+az:'')),
- file=()=>new File([azPdf(g.nome,g.L,g.rsl)],fn,{type:'application/pdf'}),
+ file=()=>new File([azPdf(g.nome,g.L,g.rsl,hasCo&&coB.checked)],fn,{type:'application/pdf'}),
  down=()=>{const a=E('a',{href:URL.createObjectURL(file()),download:fn});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
  mark=via=>{g.L.forEach(w=>run(db.doc('work/'+w.id).update({inv:{at:Date.now(),a:em.value.trim(),via,by:uid}})))};
- modal('✉️ Report a '+g.nome,E('div',{},E('p',{class:'mu',style:'margin:0 0 8px'},g.L.length+(g.L.length===1?' lavoro':' lavori')+' · '+fmtMin(g.L.reduce((a,w)=>a+wMin(w),0))+' · PDF senza prezzi'),fld('Email',em),fld('Oggetto',sb),fld('Testo',tx)),
+ modal('✉️ Report a '+g.nome,E('div',{},E('p',{class:'mu',style:'margin:0 0 8px'},g.L.length+(g.L.length===1?' lavoro':' lavori')+' · '+fmtMin(g.L.reduce((a,w)=>a+wMin(w),0))+' · PDF senza prezzi'),hasCo?E('label',{class:'tgl'},coB,'📍 Includi coordinate GPS (solo per questo invio)'):null,fld('Email',em),fld('Oggetto',sb),fld('Testo',tx)),
   [...(canShareF?[E('button',{class:'btn ok',onclick:async()=>{try{await navigator.share({files:[file()],title:sb.value,text:tx.value});mark('condivisione');close();toast('Report inviato')}catch(e){if(e&&e.name!=='AbortError')toast('Condivisione non riuscita: usa «Email»')}}},'📤 Condividi')]:[]),
    E('button',{class:'btn'+(canShareF?'':' ok'),onclick:()=>{down();const u='mailto:'+encodeURIComponent(em.value.trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(sb.value)+'&body='+encodeURIComponent(tx.value);setTimeout(()=>{location.href=u},600);mark('email');close();toast('PDF scaricato: allegalo alla email che si apre')}},'✉️ Email'),
    E('button',{class:'btn gh',onclick:()=>{down();toast('PDF scaricato')}},'⬇️ Scarica PDF'),E('button',{class:'btn gh',onclick:close},'Chiudi')])}
@@ -182,11 +279,13 @@ function tSel(v,a,b){a=a??300;b=b??1425;const L=[];for(let m=a;m<=b;m+=15)L.push
 /* secondo avviso di uscita: '' = un'ora e mezza dopo la fine dell'orario, 'off' = spento, 'HH:MM' = a quell'ora */
 const out2Min=o=>{const v=rulesOf().out2||'';return v==='off'?1e9:/^\d{1,2}:\d{2}$/.test(v)?Math.max(mn(v),mn(o.out)+30):mn(o.out)+90},
  out2Txt=()=>{const v=rulesOf().out2||'';return v==='off'?'Spento':/^\d{1,2}:\d{2}$/.test(v)?'Alle '+v:'1 ora e 30 dopo la fine dell\'orario'};
-function vSet(){const c=cf(),sw=(k,l,on)=>E('div',{class:'tg'},E('b',{},l),E('label',{class:'sw'},E('input',{type:'checkbox',checked:on,'aria-label':l,onchange:e=>saveRules({[k]:e.target.checked})}),E('i',{}))),
+function vSet(){const c=cf(),sw=(k,l,on,ds)=>E('div',{class:'tg'},E('span',{},E('b',{},l),ds?E('div',{class:'mu'},ds):null),E('label',{class:'sw'},E('input',{type:'checkbox',checked:on,'aria-label':l,onchange:e=>saveRules({[k]:e.target.checked})}),E('i',{}))),
   o2=E('select',{onchange:()=>saveRules({out2:o2.value})},opts([['','1 ora e 30 dopo la fine dell\'orario'],['off','Spento'],...['17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00'].map(x=>[x,'Alle '+x])],rulesOf().out2||'')),
   row=(l,v)=>E('div',{class:'tg'},E('span',{},l),E('b',{},v));
  return E('div',{class:'pcw'},E('h2',{},'⚙️ Impostazioni'),E('div',{class:'sgrid'},
-  isA()?E('div',{class:'card'},E('h3',{},'Funzioni'),sw('rsl','Attiva RSL / reseller',rslOn()),sw('gps','Attiva GPS',gpsOn())):null,
+  isA()?E('div',{class:'card'},E('h3',{},'Funzioni'),sw('rsl','Attiva RSL / reseller',rslOn(),'Sezione «Timbra per cliente o reseller» nella Home'),
+   sw('gps','GPS automatico',gpsOn(),'Acceso: a «Inizia lavoro» il primo punto si segna da solo. Spento: niente in automatico. Il pulsante «📍 Segna coordinate» c\'è sempre e si può premere quante volte serve (una per sede, antenna…).'),
+   sw('gpsRep','Coordinate nei report',rulesOf().gpsRep===true,'Scelta di partenza: a ogni invio si può cambiare solo per quella volta. Nel PDF ogni punto si apre in Maps.')):null,
   E('div',{class:'card'},E('h3',{},'🕘 Orario'),row('Il tuo orario',wkTxt(uid)),isA()?row('Ditta',c.in+'–'+c.out+' · pausa '+c.pause+' min'):null,
    E('div',{class:'row',style:'margin-top:8px'},role==='super'?E('button',{class:'btn gh sm',onclick:()=>setModal()},'🏢 Orario della ditta'):null,isA()?E('button',{class:'btn gh sm',onclick:()=>hrModal(uid)},'🕘 Il mio orario e ferie'):null)),
   E('div',{class:'card'},E('h3',{},'🔔 Promemoria'),row('Entrata','5 min prima'),row('Uscita','5 min dopo'),isA()?fld('Secondo avviso uscita',o2):row('Secondo avviso uscita',out2Txt()),

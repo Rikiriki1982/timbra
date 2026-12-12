@@ -11,6 +11,7 @@ const apri=async page=>{
   await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.locator('main').getByText('Caldaia').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await page.locator('.md').getByRole('button',{name:/Modifica$/}).first().click();
 };
 // un collega cambia il ticket nel database mentre la finestra è aperta

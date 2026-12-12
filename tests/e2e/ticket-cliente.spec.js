@@ -23,6 +23,7 @@ test('scelgo il cliente dall\'archivio e vedo il suo storico',async({page})=>{
   expect((await tix())[0].data.cliente).toEqual({nome:'Pizzeria Mare',email:'info@mare.it'});
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.locator('main').getByText('Installazione access point').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await expect(md).toContainText('🏢 Cliente: Pizzeria Mare');
   await md.getByRole('button',{name:'📂 Storico del cliente'}).click();
   await expect(md).toContainText('2 interventi · 1 h 30 min di lavoro registrate');
