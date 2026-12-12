@@ -38,10 +38,10 @@ test.describe('titolare',()=>{
   test('arrotondamento: l\'orario reale resta, le ore si calcolano arrotondate',async({page})=>{
     await page.clock.setFixedTime(new Date('2026-11-20T12:00:00+01:00'));
     await page.goto('/');
-    await page.locator('nav').getByRole('button',{name:'Report'}).click();
+    await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
     await page.locator('select.sel').selectOption(EMP.id);
     await expect(page.locator('main')).toContainText('2026-11-1709:1018:10608');
-    await page.locator('nav').getByRole('button',{name:'Team'}).click();
+    await page.locator('nav').getByRole('button',{name:'Impostazioni'}).click();
     await page.getByRole('button',{name:'⏱️ Tolleranza e arrotondamento'}).click();
     const md=page.locator('.md');
     await md.locator('select').nth(2).selectOption('15');
@@ -49,7 +49,7 @@ test.describe('titolare',()=>{
     await expect(md).toContainText('entrata 09:10 → 09:15');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.coll==='settings'&&d.id==='rules')?.data.rnd).toMatchObject({inStep:15,inDir:'up',outStep:15,outDir:'down'});
-    await page.locator('nav').getByRole('button',{name:'Report'}).click();
+    await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
     await page.locator('select.sel').selectOption(EMP.id);
     await expect(page.locator('main')).toContainText('09:15 (reale 09:10)');
     await expect(page.locator('main')).toContainText('18:00 (reale 18:10)');

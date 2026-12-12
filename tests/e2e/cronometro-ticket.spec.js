@@ -36,7 +36,11 @@ test('avvio, pausa, ripresa e fine lavori con ore precompilate',async({page})=>{
   await expect(md.locator('input[type=number]').nth(1)).toHaveValue('0');
   const c=(await tix()).clk[EMP.id];expect(c.end).toBe(true);expect(c.on).toBeUndefined();expect(Math.round(c.ms/60000)).toBe(90);
   await md.getByRole('button',{name:'✓ Completa'}).click();
+  await expect(md).toContainText('Rispondi alla domanda «Hai usato materiale?»');   // la domanda è obbligatoria
+  await md.getByRole('button',{name:'No',exact:true}).click();
+  await md.getByRole('button',{name:'✓ Completa'}).click();
   await expect.poll(async()=>(await tix()).status).toBe('Fatto');
   expect((await tix()).rep.min).toBe(120);
+  expect((await tix()).rep.noMat).toBe(true);expect((await tix()).rep.mat).toEqual([]);
   expect(page.errors).toEqual([]);
 });

@@ -16,6 +16,7 @@
 --   4) Regole di accesso (chi vede e chi modifica cosa)
 --   5) Protezioni (cosa un utente non può cambiare da solo)
 --   6) Timbrature: ora del server e storico modifiche
+--  6c) Lavori per cliente o reseller (Home): ora del server, nomi clienti per tutti, cliente nuovo al volo
 --   7) Notifiche nell'app e sul telefono (push)
 --   8) Preventivi: storico delle modifiche
 --  8b) Ticket: storico delle modifiche
@@ -167,7 +168,8 @@ language sql stable security definer set search_path = public as $$
          (c = 'days' and public.my_can('punch')
             and ((d->>'date')::date = (now() at time zone 'Europe/Rome')::date or public.my_can('edit_past')))
       or (c = 'reqs' and (public.my_can('request') or d->>'type' in ('malattia','modifica')))
-      or c = 'tix')
+      or c = 'tix'
+      or c = 'work')
     else false end
 $$;
 
@@ -229,7 +231,7 @@ create policy profiles_update on public.profiles for update to authenticated
 drop policy if exists docs_read on public.docs;
 create policy docs_read on public.docs for select to authenticated
   using (public.my_role() in ('admin','super') or coll = 'settings'
-         or (coll in ('days','reqs','tix') and data->>'uid' = auth.uid()::text)
+         or (coll in ('days','reqs','tix','work') and data->>'uid' = auth.uid()::text)
          or (coll = 'tix' and coalesce(data->'assignees' ? auth.uid()::text, false)));
 drop policy if exists docs_ins on public.docs;
 create policy docs_ins on public.docs for insert to authenticated with check (public.can_write_doc(coll, data));
@@ -485,6 +487,86 @@ end $$;
 drop trigger if exists docs_days_log on public.docs;
 create trigger docs_days_log after insert or update or delete on public.docs for each row execute function public.days_log_write();
 
+-- 6c) LAVORI PER CLIENTE O RESELLER (sezione «Timbra per cliente o reseller» della Home)
+-- Cosa fa:
+--  Ogni lavoro è un documento docs coll='work': {uid, cli (cliente diretto) oppure rsl (reseller) + fin (cliente finale,
+--  facoltativo), tix (ticket collegato), gps, mat (materiale), start/on/ms/end (tempi)}.
+--  L'app manda solo do = 'start' / 'pause' / 'resume' / 'stop': gli orari li scrive il server, non il telefono,
+--  e il dipendente non può cambiarli a mano. Proprietario e Admin possono correggerli.
+create or replace function public.work_clock() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  a text := new.data->>'do';
+  t bigint := floor(extract(epoch from now()) * 1000);
+  o jsonb := '{}'::jsonb;
+  ms bigint;
+begin
+  if new.coll <> 'work' then return new; end if;
+  new.data := new.data - 'do';
+  if auth.uid() is null then return new; end if;                     -- pannello Supabase / ripristino: nessun controllo
+  if tg_op = 'UPDATE' then o := old.data; end if;
+  if coalesce(public.my_role(), '') = 'user' or a is not null then
+    new.data := (new.data - 'start' - 'on' - 'ms' - 'end')
+      || jsonb_strip_nulls(jsonb_build_object('start', o->'start', 'on', o->'on', 'ms', o->'ms', 'end', o->'end'));
+  end if;
+  ms := coalesce((new.data->>'ms')::bigint, 0);
+  if a = 'start' and not (new.data ? 'start') then
+    new.data := new.data || jsonb_build_object('start', t, 'on', t, 'ms', 0);
+  elsif a = 'pause' and new.data ? 'on' and not (new.data ? 'end') then
+    new.data := (new.data - 'on') || jsonb_build_object('ms', ms + greatest(t - (new.data->>'on')::bigint, 0));
+  elsif a = 'resume' and not (new.data ? 'on') and not (new.data ? 'end') then
+    new.data := new.data || jsonb_build_object('on', t);
+  elsif a = 'stop' and not (new.data ? 'end') then
+    new.data := (new.data - 'on') || jsonb_build_object('ms', ms + case when new.data ? 'on' then greatest(t - (new.data->>'on')::bigint, 0) else 0 end, 'end', t);
+  end if;
+  if tg_op = 'INSERT' and not (new.data ? 'start') then
+    raise exception 'Un lavoro si inizia solo con «Inizia lavoro»';
+  end if;
+  return new;
+end $$;
+drop trigger if exists docs_work_clock on public.docs;
+create trigger docs_work_clock before insert or update on public.docs for each row execute function public.work_clock();
+
+-- nomi dei clienti per le tendine della Home e dei ticket: tutti gli utenti vedono solo nome, tipo e reseller
+-- (niente indirizzi, partite IVA o contatti, che restano a Proprietario e Admin)
+create or replace function public.clienti_nomi()
+returns table (nome text, tipo text, rsl text)
+language sql stable security definer set search_path = public as $$
+  select e->>'nome', coalesce(e->>'tipo', ''), coalesce(e->>'rsl', '')
+    from public.docs d,
+         jsonb_array_elements(case when jsonb_typeof(d.data->'v') = 'array' then d.data->'v' else '[]'::jsonb end) e
+   where d.coll = 'prev' and d.id = 'clienti' and public.my_role() is not null
+     and jsonb_typeof(e) = 'object' and coalesce(e->>'nome', '') <> ''
+$$;
+revoke all on function public.clienti_nomi() from public, anon;
+grant execute on function public.clienti_nomi() to authenticated;
+
+-- cliente creato al volo dalla tendina (anche dai dipendenti): entra nell'archivio clienti con il solo nome,
+-- il tipo (o vuoto = «da completare») e il reseller se è un suo cliente finale. Se c'è già non fa nulla.
+create or replace function public.cliente_nuovo(p_nome text, p_tipo text default '', p_rsl text default '')
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  n text := regexp_replace(btrim(coalesce(p_nome, '')), '\s+', ' ', 'g');
+  r text := regexp_replace(btrim(coalesce(p_rsl, '')), '\s+', ' ', 'g');
+  v jsonb;
+begin
+  if public.my_role() is null then raise exception 'Accesso negato'; end if;
+  if n = '' or length(n) > 120 then raise exception 'Nome del cliente non valido'; end if;
+  if coalesce(p_tipo, '') not in ('', 'privato', 'azienda', 'reseller') then p_tipo := ''; end if;
+  select d.data->'v' into v from public.docs d where d.coll = 'prev' and d.id = 'clienti' for update;
+  if v is null or jsonb_typeof(v) <> 'array' then v := '[]'::jsonb; end if;
+  if exists (select 1 from jsonb_array_elements(v) e
+              where jsonb_typeof(e) = 'object' and lower(regexp_replace(btrim(coalesce(e->>'nome', '')), '\s+', ' ', 'g')) = lower(n)) then
+    return;
+  end if;
+  v := v || jsonb_build_array(jsonb_build_object('nome', n, 'tipo', coalesce(p_tipo, '')) || case when r <> '' then jsonb_build_object('rsl', r) else '{}'::jsonb end);
+  insert into public.docs (coll, id, data) values ('prev', 'clienti', jsonb_build_object('v', v))
+  on conflict (coll, id) do update set data = public.docs.data || jsonb_build_object('v', v);
+end $$;
+revoke all on function public.cliente_nuovo(text, text, text) from public, anon;
+grant execute on function public.cliente_nuovo(text, text, text) to authenticated;
+
 -- 7) NOTIFICHE
 -- richieste di ferie/permessi/malattia: avviso agli Admin, e al dipendente quando vengono approvate o rifiutate
 create or replace function public.reqs_notify() returns trigger
@@ -584,9 +666,11 @@ create or replace function public.push_due(p_now timestamptz default now())
 returns table(user_id uuid, title text, body text, tag text)
 language plpgsql security definer set search_path = public as $$
 declare cfg jsonb; tz text; l timestamp; d date; m int; tin int; tout int; dow int; fest boolean;
-        r record; t record; day jsonb; sc jsonb; cov boolean; n int; due timestamptz; rem int; who uuid; hp jsonb;
+        r record; t record; day jsonb; sc jsonb; cov boolean; n int; due timestamptz; rem int; who uuid; hp jsonb; o2 text; t2 int;
 begin
   select data into cfg from docs where coll = 'settings' and id = 'company';
+  select coalesce(data->>'out2', '') into o2 from docs where coll = 'settings' and id = 'rules';
+  o2 := coalesce(o2, '');
   tz := coalesce(nullif(cfg->>'tz', ''), 'Europe/Rome');
   l := p_now at time zone tz; d := l::date; m := extract(hour from l)::int * 60 + extract(minute from l)::int;
   dow := extract(dow from l)::int;
@@ -628,9 +712,11 @@ begin
         get diagnostics n = row_count;
         if n = 1 then user_id := r.id; title := 'Timbra l''uscita'; body := 'Il tuo orario è finito alle ' || to_char(make_time(tout / 60, tout % 60, 0), 'HH24:MI') || ': ricordati di timbrare l''uscita.' || case when hp is not null then ' Oggi sei in permesso dalle ' || (hp->>'hin') || ' alle ' || (hp->>'hout') || '.' else '' end; tag := 'out'; return next; end if;
       end if;
-      -- secondo avviso: un'ora e mezza dopo la fine dell'orario, se l'uscita non è ancora timbrata
-      -- (solo se il primo è partito da almeno 30 minuti, così non arrivano due avvisi insieme)
-      if m >= tout + 90 and coalesce(day->>'in', '') <> '' and coalesce(day->>'out', '') = ''
+      -- secondo avviso: all'ora scelta in Impostazioni (settings/rules.out2, es. '19:00'; 'off' = spento),
+      -- se non è scelta un'ora e mezza dopo la fine dell'orario; solo se l'uscita non è ancora timbrata
+      -- e il primo è partito da almeno 30 minuti, così non arrivano due avvisi insieme
+      t2 := case when o2 = 'off' then 100000 when o2 ~ '^\d{1,2}:\d{2}$' then greatest(public.hhmm_min(o2, 0), tout + 30) else tout + 90 end;
+      if m >= t2 and coalesce(day->>'in', '') <> '' and coalesce(day->>'out', '') = ''
          and exists (select 1 from push_log g where g.key = 'out:' || r.id || ':' || d and g.at <= p_now - interval '30 minutes') then
         insert into push_log(key) values ('out2:' || r.id || ':' || d) on conflict do nothing;
         get diagnostics n = row_count;

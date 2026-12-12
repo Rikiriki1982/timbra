@@ -1,5 +1,5 @@
 // Ticket collegati al cliente: scelta dall'archivio clienti (indirizzo compilato da solo) e storico del cliente
-const {test,expect,seed,ADMIN}=require('./fixture');
+const {test,expect,seed,ADMIN,scegli}=require('./fixture');
 test.use({db:seed({docs:[
   {coll:'settings',id:'company',data:{name:'Prova',in:'09:00',out:'18:00',pause:60}},
   {coll:'prev',id:'clienti',data:{v:[{nome:' Pizzeria Mare ',email:'info@mare.it',legale:'Via Roma 1, Pavia',cap:'27100',prov:'PV',esecutiva:'Via Po 5, Pavia'}]}},
@@ -13,10 +13,9 @@ test('scelgo il cliente dall\'archivio e vedo il suo storico',async({page})=>{
   await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
   const md=page.locator('.md');
   await md.locator('label.f:has-text("Titolo") input').fill('Installazione access point');
-  await expect(md.locator('#cliOpts option')).toHaveCount(1);
-  const cl=md.locator('label.f:has-text("Cliente") input');
-  await cl.fill('Pizzeria Mare');
-  await cl.dispatchEvent('change');
+  await md.locator('button.dd').first().click();
+  await expect(page.locator('#ovp button.opt')).toHaveCount(1);              // un solo cliente in archivio
+  await page.locator('#ovp button.opt',{hasText:'Pizzeria Mare'}).click();
   await expect(md.locator('label.f:has-text("Indirizzo") input')).toHaveValue('Via Po 5, Pavia');
   await md.getByRole('button',{name:'Salva'}).click();
   const tix=()=>page.fakeDb().then(s=>s.tables.docs.filter(d=>d.coll==='tix'&&d.id!=='t0'));

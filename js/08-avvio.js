@@ -29,7 +29,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;instBar()});a
  const ref=db.doc('staff/'+uid),s=await ref.get(),cur=s.exists?s.data():{},b=Object.fromEntries(Object.entries({email:me.email,name:me.name}).filter(([k,v])=>v&&!cur[k]));
  if(cur.active===false){$('#v').replaceChildren(E('div',{class:'card'},'Il tuo account è stato disattivato. Contatta l\'amministratore.'));return}
  if(!s.exists)await ref.set({...b,role:'user',created:Date.now()});else if(Object.keys(b).length)await ref.update(b)
- for(const c of['staff','days','reqs','tix','groups','ex','settings','notifs'])db.collection(c).onSnapshot(sn=>{S[c]=Object.fromEntries(sn.docs.map(d=>[d.id,{...d.data(),id:d.id}]));render()},err);
+ for(const c of['staff','days','reqs','tix','work','groups','ex','settings','notifs'])db.collection(c).onSnapshot(sn=>{S[c]=Object.fromEntries(sn.docs.map(d=>[d.id,{...d.data(),id:d.id}]));render()},err);
  render();pushState();handleShare();msgCount();window.ptpMsg?.watch(()=>{clearTimeout(msgCount.t);msgCount.t=setTimeout(msgCount,1500)});setInterval(()=>!document.hidden&&msgCount(),120000);document.addEventListener('visibilitychange',()=>!document.hidden&&msgCount());setInterval(()=>{const c=$('#clk');if(c)c.textContent=hm(new Date());remind()},20000);document.addEventListener('visibilitychange',()=>!document.hidden&&(checkMissing()||lateCheck()||remind()));setTimeout(()=>{const st=S.staff[uid]||{};if(!st.email||st.calSync===undefined)emailModal();else if(role==='super'&&!S.settings.company)setModal(true);else if(!checkMissing()&&!lateCheck())remind()},1500)
 }catch(e){$('#v').replaceChildren(E('div',{class:'card'},'Errore di avvio: '+e.message))}})();
 /* pulsante «💬 Messaggi» in alto: quanti messaggi nuovi ci sono nelle due chat */

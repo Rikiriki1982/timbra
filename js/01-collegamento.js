@@ -32,7 +32,7 @@ const tdr0=(c,id,w=W(c))=>{const{t,m}=MAPS[c];return{id,get:async()=>{const r=ck
  set:async v=>{const r=ck(await sb.from(t).select('id').eq('id',id).maybeSingle());if(!r)throw new Error('Profilo non trovato: chiedi un invito al tuo amministratore.');const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  update:async v=>{const x=toRow(v,m);return Object.keys(x).length?w(sb.from(t).update(x).eq('id',id)):0},
  delete:async()=>w(sb.from(t).delete().eq('id',id))}};
-const DIT=window.PTP_DITTA||'x',KC='ptp_copia_'+DIT,KQ='ptp_coda_'+DIT,KE='ptp_coda_errori_'+DIT,QC=['days','tix','reqs'];
+const DIT=window.PTP_DITTA||'x',KC='ptp_copia_'+DIT,KQ='ptp_coda_'+DIT,KE='ptp_coda_errori_'+DIT,QC=['days','tix','reqs','work'];
 const lg=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}},ls=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 const copia=lg(KC)||{},Q=()=>lg(KQ)||[],setQ=x=>{ls(KQ,x.length?x:null);bar()};
 const fromCopy=c=>Object.entries(copia[c]||{}).map(([i,v])=>sd(i,v));
@@ -100,6 +100,8 @@ const voice={capisci:async b=>{const{data,error}=await sb.functions.invoke('capi
 const invite=async b=>{const{data,error}=await sb.functions.invoke('invite-user',{body:b});if(error){let m=error.message;try{const j=await error.context.json();if(j?.error)m=j.error}catch(e){}throw new Error(m)}if(data?.error)throw new Error(data.error);subs.forEach(f=>f());return data};
 /* voci del listino dei preventivi per i ticket: solo codice, nome e unità (niente prezzi), dalla funzione listino_voci */
 window.ptpCat={voci:async()=>ck(await sb.rpc('listino_voci'))};
+/* clienti per le tendine della Home e dei ticket: solo nome, tipo e reseller (funzione clienti_nomi); cliente nuovo al volo (cliente_nuovo) */
+window.ptpCli={nomi:async()=>ck(await sb.rpc('clienti_nomi')),nuovo:async(n,t,r)=>ck(await sb.rpc('cliente_nuovo',{p_nome:n,p_tipo:t||'',p_rsl:r||''}))};
 /* risorse del piano gratuito usate (solo Proprietario e Admin), dalla funzione uso_risorse (step14) */
 /* pagina «💬 Messaggi»: numero di messaggi nuovi per chat (funzione msg_unread) e avviso in tempo reale dei messaggi nuovi */
 window.ptpMsg={unread:async()=>{const r=await sb.rpc('msg_unread');if(r.error)throw new Error(r.error.message);return r.data&&!Array.isArray(r.data)?r.data:{}},
