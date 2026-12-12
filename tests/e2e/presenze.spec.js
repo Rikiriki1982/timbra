@@ -13,7 +13,7 @@ test.use({db:seed({as:ADMIN,docs:[
 test('colonna permessi nel report e giornata con orario conteggiato',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-11-21T12:00:00+01:00'));
   await page.goto('/');
-  await page.locator('nav').getByRole('button',{name:'Report'}).click();
+  await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
   await page.locator('select.sel').selectOption(EMP.id);
   const tab=page.locator('table').first();
   await expect(tab.locator('th').last()).toHaveText('Permessi');

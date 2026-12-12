@@ -21,6 +21,7 @@ test('nuovo ticket salvato e visibile in elenco',async({page})=>{
   await expect(page.locator('main')).toContainText('Da fare (1)');
   // segna come fatto
   await page.getByTitle('Segna come fatto').click();
+  await page.locator('.md').getByRole('button',{name:'No',exact:true}).click();     // «Hai usato materiale?» No
   await page.locator('.md').getByRole('button',{name:'✓ Completa'}).click();
   await expect(page.locator('.md')).toContainText('Non hai scritto le ore di lavoro');            // 0 ore: l'app chiede conferma
   await page.locator('.md').getByRole('button',{name:'✓ Completa'}).click();

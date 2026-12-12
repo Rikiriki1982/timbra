@@ -14,7 +14,7 @@ test.use({db:seed({as:ADMIN,docs:[
 test('tolleranza: 9:10 conta 9:00, 17:50 conta 18:00, oltre vale l\'orario reale',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-11-21T12:00:00+01:00'));
   await page.goto('/');
-  await page.locator('nav').getByRole('button',{name:'Report'}).click();
+  await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
   await page.locator('select.sel').selectOption(EMP.id);
   const tab=page.locator('table').first();
   await expect(tab.locator('tr',{hasText:'2026-11-17'})).toContainText('09:00 (reale 09:10)18:00 (reale 17:50)6088');
@@ -23,7 +23,7 @@ test('tolleranza: 9:10 conta 9:00, 17:50 conta 18:00, oltre vale l\'orario reale
   await expect(page.locator('main')).toContainText('tolleranza entrata 10 min, tolleranza uscita 10 min');
 
   // le impostazioni in Team
-  await page.locator('nav').getByRole('button',{name:'Team'}).click();
+  await page.locator('nav').getByRole('button',{name:'Impostazioni'}).click();
   await page.getByRole('button',{name:'⏱️ Tolleranza e arrotondamento'}).click();
   const md=page.locator('.md');
   await md.locator('select').nth(0).selectOption('15');

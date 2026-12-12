@@ -23,6 +23,6 @@ test('ditta con scadenza futura: funziona normalmente',async({page})=>{
 
 test('Lumia non è toccata dalle ditte in prova',async({page})=>{
   await page.goto('/');
-  await expect(page.locator('nav')).toContainText('Oggi');
+  await expect(page.locator('nav')).toContainText('Home');
   await expect(page.locator('#ptp-spenta')).toHaveCount(0);
 });

@@ -32,4 +32,11 @@ const test=base.test.extend({
   }
 });
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
-module.exports={test,expect:base.expect,seed,ADMIN,EMP,today};
+// sceglie (o crea al volo) il cliente nella tendina «Cliente» del modulo: dd = etichetta della tendina
+async function scegli(page,nome,dd='Cliente',scope='.md'){
+  await page.locator(scope).locator('label.f',{has:page.locator('span',{hasText:new RegExp('^'+dd+'$')})}).locator('button.dd').click();
+  const ov=page.locator('#ovp');await ov.locator('input[type=search]').fill(nome);
+  const o=ov.locator('button.opt:not(.new)',{hasText:nome});
+  if(await o.count())await o.first().click();else await ov.locator('button.opt.new').click();
+}
+module.exports={test,expect:base.expect,seed,ADMIN,EMP,today,scegli};

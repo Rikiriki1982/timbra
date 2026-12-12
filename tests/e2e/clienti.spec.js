@@ -1,5 +1,5 @@
 // Pagina Clienti (privati, aziende, reseller) e lavoro interno della ditta nei ticket
-const {test,expect,seed,ADMIN,EMP}=require('./fixture');
+const {test,expect,seed,ADMIN,EMP,scegli}=require('./fixture');
 const company={coll:'settings',id:'company',data:{name:'Lumia Network srl',in:'09:00',out:'18:00',pause:60}};
 const archivio=page=>page.fakeDb().then(s=>(s.tables.docs.find(d=>d.coll==='prev'&&d.id==='clienti')||{data:{v:[]}}).data.v);
 const tix=page=>page.fakeDb().then(s=>s.tables.docs.filter(d=>d.coll==='tix'));
@@ -12,7 +12,7 @@ test.describe('pagina Clienti',()=>{
   test('elenco diviso per tipo, cliente dei ticket da completare, salvataggio nell\'archivio',async({page})=>{
     await page.goto('/');
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
-    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
     const v=page.locator('#v');
     await expect(v.getByRole('heading',{name:'👥 Clienti'})).toBeVisible();
     await expect(v.getByRole('button',{name:'Tutti (3)'})).toBeVisible();
@@ -26,7 +26,7 @@ test.describe('pagina Clienti',()=>{
     await v.locator('.card').click();
     const md=page.locator('.md');
     await expect(md).toContainText('Cliente scritto in un ticket');
-    await md.locator('select').selectOption('reseller');
+    await md.locator('label.f:has-text("Tipo di cliente") select').selectOption('reseller');
     await md.locator('label.f:has-text("Telefono") input').fill('0383 22');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).length).toBe(3);
@@ -35,13 +35,13 @@ test.describe('pagina Clienti',()=>{
     // l'azienda già nell'archivio: il tipo proposto è Azienda (ha la P.IVA), gli altri dati restano
     await v.locator('input[type=search]').fill('pizzeria');
     await v.locator('.card').click();
-    await expect(md.locator('select')).toHaveValue('azienda');
+    await expect(md.locator('label.f:has-text("Tipo di cliente") select')).toHaveValue('azienda');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Pizzeria Mare')?.tipo).toBe('azienda');
     expect((await archivio(page)).find(c=>c.nome==='Pizzeria Mare')).toMatchObject({piva:'01234567890',legale:'Via Roma 1, Pavia'});
     // nuovo cliente privato: niente partita IVA
     await v.getByRole('button',{name:'+ Nuovo cliente'}).click();
-    await md.locator('select').selectOption('privato');
+    await md.locator('label.f:has-text("Tipo di cliente") select').selectOption('privato');
     await expect(md.locator('label.f:has-text("Partita IVA")')).toBeHidden();
     await md.locator('label.f:has-text("Nome e cognome") input').fill('Anna Verdi');
     await md.getByRole('button',{name:'Salva'}).click();
@@ -52,7 +52,7 @@ test.describe('pagina Clienti',()=>{
   test('si può eliminare un cliente con storico: i ticket restano, ricompare solo con un ticket nuovo',async({page})=>{
     await page.goto('/');
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
-    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
     const v=page.locator('#v'),md=page.locator('.md');
     await expect(v.getByRole('button',{name:'Tutti (3)'})).toBeVisible();
     await v.locator('.card',{hasText:'Bar Sport'}).click();
@@ -65,16 +65,16 @@ test.describe('pagina Clienti',()=>{
     // ricaricando resta nascosto
     await page.reload();
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
-    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
     await expect(v.getByRole('button',{name:'Tutti (2)'})).toBeVisible();
     // ticket nuovo per Bar Sport: il cliente torna nell'elenco
     await v.getByRole('button',{name:'← Ticket'}).click();
     await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
     await md.locator('label.f:has-text("Titolo") input').fill('Stampante');
-    await md.locator('label.f:has-text("Cliente") input').fill('Bar Sport');
+    await scegli(page,'Bar Sport');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).some(c=>c.nome==='Bar Sport')).toBe(true);
-    await page.getByRole('button',{name:'👥 Clienti'}).click();
+    await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
     await expect(v.locator('.card',{hasText:'Bar Sport'})).toContainText('🎫 2 ticket');
     // cliente dell'archivio con ticket: tolto davvero, non ricompare «da completare»
     await v.locator('.card',{hasText:'Bar Sport'}).click();
@@ -92,7 +92,7 @@ test.describe('pagina Clienti',()=>{
     await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
     const md=page.locator('.md');
     await md.locator('label.f:has-text("Titolo") input').fill('Centralino');
-    await md.locator('label.f:has-text("Cliente") input').fill('Hotel Lago');
+    await scegli(page,'Hotel Lago');
     await md.locator('label.f:has-text("Indirizzo") input').fill('Via Lago 2, Como');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Hotel Lago')).toMatchObject({tipo:'',esecutiva:'Via Lago 2, Como'});
@@ -136,9 +136,7 @@ test.describe('lavoro interno',()=>{
     await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
     const md=page.locator('.md');
     await md.locator('label.f:has-text("Titolo") input').fill('Backup server');
-    const cl=md.locator('label.f:has-text("Cliente") input');
-    await cl.fill('lumia network');
-    await cl.dispatchEvent('change');
+    await scegli(page,'lumia network');
     await expect(md.locator('label.tgl:has-text("Lavoro interno") input')).toBeChecked();
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await tix(page)).length).toBe(1);
