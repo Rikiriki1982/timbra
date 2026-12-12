@@ -156,6 +156,14 @@ nav button{position:relative}
  .home{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.go,.bar{position:static}.go{bottom:auto}
  .grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+/* tasti comodi al tocco: almeno 44 px ovunque (anche i piccoli «sm»), uguali su telefono e PC */
+.btn{min-height:44px}.btn.sm{padding:8px 14px;font-size:14px;min-height:44px;min-width:44px;white-space:nowrap}
+a.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+header .badge#msgb,header button.badge{min-height:40px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border-radius:12px;font-size:15px}
+.inst .x{min-width:44px;min-height:44px}.send{min-height:44px;min-width:44px}.gps{min-height:44px}.seg button{min-height:44px}
+input[type=checkbox]:not(.sw>input),input[type=radio]{width:22px!important;height:22px;flex:none;accent-color:var(--ac);cursor:pointer}
+summary{padding-block:10px}.tgl{min-height:44px}
+.fgrid img{width:110px!important;height:110px!important}.fgrid .btn.sm{min-height:36px;min-width:36px;padding:0!important;color:#111}
 </style></head><body>
 <header><div class="hl"><img id="logo" alt="" hidden><div><h1>Timbra</h1><small id="who"></small></div></div><span style="display:flex;gap:8px;align-items:center;flex:none"><button class="aa" id="aa" onclick="aaNext()" aria-label="Grandezza del testo">A+</button><a class="badge" id="msgb" href="messaggi/" title="Messaggi" style="color:#fff;text-decoration:none;font-size:15px;white-space:nowrap">💬</a><button class="badge" id="bell" onclick="notifPanel()" style="border:0;color:#fff;cursor:pointer;font-size:15px">🔔</button><span class="badge" id="role"></span></span></header>
 <div id="inst"></div>
