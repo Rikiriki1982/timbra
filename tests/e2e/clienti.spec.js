@@ -18,12 +18,13 @@ test.describe('pagina Clienti',()=>{
     await expect(v.getByRole('button',{name:'Tutti (3)'})).toBeVisible();
     await expect(v.getByRole('button',{name:'⚠️ Da completare (2)'})).toBeVisible();   // Bar Sport (dai ticket) e Pizzeria Mare (senza tipo)
     await v.getByRole('button',{name:'👤 Privati (1)'}).click();
-    await expect(v.locator('.card')).toHaveCount(1);
-    await expect(v.locator('.card')).toContainText('Mario Bianchi');
+    await expect(v.locator('.ctr:not(.h):not(.add)')).toHaveCount(1);
+    await expect(v.locator('.ctr:not(.h):not(.add)')).toContainText('Mario Bianchi');
     await v.getByRole('button',{name:/^Tutti/}).click();
     await v.locator('input[type=search]').fill('voghera');
-    await expect(v.locator('.card')).toHaveCount(1);
-    await v.locator('.card').click();
+    await expect(v.locator('.ctr:not(.h):not(.add)')).toHaveCount(1);
+    await v.locator('.ctr:not(.h):not(.add)').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     const md=page.locator('.md');
     await expect(md).toContainText('Cliente scritto in un ticket');
     await md.locator('label.f:has-text("Tipo di cliente") select').selectOption('reseller');
@@ -34,7 +35,8 @@ test.describe('pagina Clienti',()=>{
     await expect(v.getByRole('button',{name:'🤝 Reseller (1)'})).toBeVisible();
     // l'azienda già nell'archivio: il tipo proposto è Azienda (ha la P.IVA), gli altri dati restano
     await v.locator('input[type=search]').fill('pizzeria');
-    await v.locator('.card').click();
+    await v.locator('.ctr:not(.h):not(.add)').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await expect(md.locator('label.f:has-text("Tipo di cliente") select')).toHaveValue('azienda');
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Pizzeria Mare')?.tipo).toBe('azienda');
@@ -55,12 +57,13 @@ test.describe('pagina Clienti',()=>{
     await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
     const v=page.locator('#v'),md=page.locator('.md');
     await expect(v.getByRole('button',{name:'Tutti (3)'})).toBeVisible();
-    await v.locator('.card',{hasText:'Bar Sport'}).click();
+    await v.locator('.ctr',{hasText:'Bar Sport'}).click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await md.getByRole('button',{name:'Elimina'}).click();
     await expect(md).toContainText('1 ticket resta');
     await md.getByRole('button',{name:'Elimina'}).click();
     await expect(v.getByRole('button',{name:'Tutti (2)'})).toBeVisible();
-    await expect(v.locator('.card',{hasText:'Bar Sport'})).toHaveCount(0);
+    await expect(v.locator('.ctr',{hasText:'Bar Sport'})).toHaveCount(0);
     expect((await tix(page))[0].data.cliente.nome).toBe('Bar Sport');
     // ricaricando resta nascosto
     await page.reload();
@@ -75,13 +78,14 @@ test.describe('pagina Clienti',()=>{
     await md.getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).some(c=>c.nome==='Bar Sport')).toBe(true);
     await page.locator('main').getByRole('button',{name:'👥 Clienti'}).click();
-    await expect(v.locator('.card',{hasText:'Bar Sport'})).toContainText('🎫 2 ticket');
+    await expect(v.locator('.ctr',{hasText:'Bar Sport'})).toContainText('2');
     // cliente dell'archivio con ticket: tolto davvero, non ricompare «da completare»
-    await v.locator('.card',{hasText:'Bar Sport'}).click();
+    await v.locator('.ctr',{hasText:'Bar Sport'}).click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await md.getByRole('button',{name:'Elimina'}).click();
     await md.getByRole('button',{name:'Elimina'}).click();
     await expect.poll(async()=>(await archivio(page)).some(c=>c.nome==='Bar Sport')).toBe(false);
-    await expect(v.locator('.card',{hasText:'Bar Sport'})).toHaveCount(0);
+    await expect(v.locator('.ctr',{hasText:'Bar Sport'})).toHaveCount(0);
     expect((await tix(page)).length).toBe(2);
     expect(page.errors).toEqual([]);
   });
@@ -123,9 +127,10 @@ test.describe('lavoro interno',()=>{
     expect(d.desc).toContain('Lavoro interno');
     expect(await archivio(page)).toEqual([]);
     await page.getByRole('button',{name:'📋 Elenco'}).click();
-    await expect(page.locator('main')).toContainText('🏠 Interno');
+    await expect(page.locator('main')).toContainText('🏠 Lavoro interno');
     // nel modulo la spunta è già messa
     await page.locator('main').getByText('Sistemare magazzino').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await expect(md).toContainText('🏠 Lavoro interno (Lumia Network srl)');
     expect(page.errors).toEqual([]);
   });

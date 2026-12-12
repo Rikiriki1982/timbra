@@ -5,10 +5,11 @@ const HW=[278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 
 const pdfBytes=s=>{const o=[];for(const ch of String(s)){let c=ch.codePointAt(0);if(c>=160&&c<256||c>=32&&c<127)o.push(c);else if(CP[c])o.push(CP[c]);else o.push(c<32?32:63)}return o};
 const pdfW=(s,z,b)=>pdfBytes(s).reduce((a,c)=>a+((b?HB:HW)[c-32]||0),0)*z/1000;
 function jpgInfo(url){const b=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));let i=2;while(i<b.length){if(b[i]!==255){i++;continue}const m=b[i+1];if(m>=192&&m<=207&&m!==196&&m!==200&&m!==204)return{bytes:b,h:b[i+5]*256+b[i+6],w:b[i+7]*256+b[i+8],n:b[i+9]};i+=2+b[i+2]*256+b[i+3]}return null}
-function pdfNew(){const W=595.28,H=841.89,pg=[];let ops=null,img=null;
+function pdfNew(){const W=595.28,H=841.89,pg=[],an=[];let ops=null,img=null;
  const col=c=>{c=c||'#000000';return[1,3,5].map(i=>(parseInt(c.slice(i,i+2),16)/255).toFixed(3)).join(' ')},n2=v=>(+v).toFixed(2);
  const d={W,H,
-  page(){ops=[];pg.push(ops)},
+  page(){ops=[];pg.push(ops);an.push([])},
+  link(x,y,w,h,url){an[an.length-1].push('<< /Type /Annot /Subtype /Link /Rect ['+[x,H-y-h,x+w,H-y].map(n2).join(' ')+'] /Border [0 0 0] /A << /S /URI /URI ('+String(url).replace(/[\\()]/g,'\\$&')+') >> >>')},
   text(x,y,s,z,o){o=o||{};const w=pdfW(s,z,o.b);if(o.al==='r')x-=w;else if(o.al==='c')x-=w/2;ops.push('BT /'+(o.b?'F2':'F1')+' '+z+' Tf '+col(o.c)+' rg '+n2(x)+' '+n2(H-y)+' Td <'+pdfBytes(s).map(c=>c.toString(16).padStart(2,'0')).join('')+'> Tj ET')},
   line(x1,y1,x2,y2,w,c){ops.push(col(c)+' RG '+(w||.5)+' w '+n2(x1)+' '+n2(H-y1)+' m '+n2(x2)+' '+n2(H-y2)+' l S')},
   rect(x,y,w,h,fill,stroke){ops.push((fill?col(fill)+' rg ':'')+(stroke?col(stroke)+' RG .5 w ':'')+n2(x)+' '+n2(H-y-h)+' '+n2(w)+' '+n2(h)+' re '+(fill&&stroke?'B':fill?'f':'S'))},
@@ -19,7 +20,7 @@ function pdfNew(){const W=595.28,H=841.89,pg=[];let ops=null,img=null;
    ob(1,'<< /Type /Catalog /Pages 2 0 R >>');ob(2,'<< /Type /Pages /Kids [ '+kids+' ] /Count '+N+' >>');
    ob(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');ob(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
    if(img){off[5]=len;ps('5 0 obj\n<< /Type /XObject /Subtype /Image /Width '+img.w+' /Height '+img.h+' /ColorSpace /'+(img.n===1?'DeviceGray':'DeviceRGB')+' /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.bytes.length+' >>\nstream\n');push(img.bytes);ps('\nendstream\nendobj\n')}else ob(5,'null');
-   pg.forEach((o,i)=>{const c=o.join('\n');ob(6+2*i,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>'+(img?' /XObject << /Im1 5 0 R >>':'')+' >> /Contents '+(7+2*i)+' 0 R >>');
+   pg.forEach((o,i)=>{const c=o.join('\n');ob(6+2*i,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>'+(img?' /XObject << /Im1 5 0 R >>':'')+' >>'+(an[i]&&an[i].length?' /Annots [ '+an[i].join(' ')+' ]':'')+' /Contents '+(7+2*i)+' 0 R >>');
     off[7+2*i]=len;ps((7+2*i)+' 0 obj\n<< /Length '+te.encode(c).length+' >>\nstream\n'+c+'\nendstream\nendobj\n')});
    const xr=len;ps('xref\n0 '+(tot+1)+'\n0000000000 65535 f \n');for(let i=1;i<=tot;i++)ps(String(off[i]).padStart(10,'0')+' 00000 n \n');
    ps('trailer\n<< /Size '+(tot+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');

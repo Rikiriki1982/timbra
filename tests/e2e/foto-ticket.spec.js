@@ -13,7 +13,7 @@ async function finto(page,o={}){const calls=[];let rete=o.rete!==false,id=0;
 const KEY='a1b2c3d4e5f60718293a4b5c6d7e8f9012ab';
 const conDrive=extra=>seed({as:extra?.as||ADMIN,docs:[{coll:'settings',id:'company',data:{name:'Prova',in:'09:00',out:'18:00',pause:60,fotoUrl:URL0,fotoKey:KEY}},
   {coll:'tix',id:'t1',data:{uid:ADMIN.id,title:'Caldaia in blocco',status:'Fare',prio:'normale',due:'2026-11-17',assignees:[EMP.id],created:Date.parse('2026-11-16T08:00:00Z')}}]});
-const apri=async page=>{await page.goto('/');await page.locator('nav').getByRole('button',{name:'Ticket'}).click();await page.getByRole('button',{name:'📋 Elenco'}).click();await page.getByText('Caldaia in blocco').first().click()};
+const apri=async page=>{await page.goto('/');await page.locator('nav').getByRole('button',{name:'Ticket'}).click();await page.getByRole('button',{name:'📋 Elenco'}).click();await page.getByText('Caldaia in blocco').first().click();await page.locator('.md').getByRole('button',{name:'Apri'}).click()};
 
 test.describe('collegamento',()=>{
   test.use({db:seed({docs:[{coll:'settings',id:'company',data:{name:'Prova',in:'09:00',out:'18:00',pause:60}}]})});

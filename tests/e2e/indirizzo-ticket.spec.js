@@ -17,6 +17,7 @@ test('indirizzo salvato nel ticket e tasto Naviga verso Maps',async({page})=>{
   expect((await tix())[0].data).toMatchObject({title:'Allarme dal cliente',addr:'Via Roma 1, Pieve del Cairo',assignees:[EMP.id]});
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.locator('main').getByText('Allarme dal cliente').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   const d=page.locator('.md');
   await expect(d).toContainText('📍 Indirizzo: Via Roma 1, Pieve del Cairo');
   const nav=d.getByRole('link',{name:'🧭 Naviga'});
@@ -38,6 +39,7 @@ test('ticket senza indirizzo: niente tasto Naviga e nessun campo vuoto salvato',
   expect((await tix())[0].data).not.toHaveProperty('addr');
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.locator('main').getByText('Ordine materiale').click();
+  await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   await expect(page.locator('.md')).not.toContainText('Naviga');
   expect(page.errors).toEqual([]);
 });

@@ -4,6 +4,9 @@ const company={coll:'settings',id:'company',data:{name:'Prova',in:'09:00',out:'1
 const clienti={coll:'prev',id:'clienti',data:{v:[{nome:'Pizzeria Mare',tipo:'azienda',email:'info@mare.it'},{nome:'Rete Nord',tipo:'reseller'},{nome:'Bar Centrale',tipo:'azienda',rsl:'Rete Nord'}]}};
 const entrato=u=>({coll:'days',id:u.id+'_2026-11-17',data:{uid:u.id,date:'2026-11-17',in:'08:55',out:'',pause:0,in_src:'server'}});
 const works=page=>page.fakeDb().then(s=>s.tables.docs.filter(d=>d.coll==='work').map(d=>({...d.data,id:d.id})));
+// ricerca unica della Home: scrivo, tocco il nome, premo «✓ Scegli» nella scheda
+async function cerca(page,testo,nome){const v=page.locator('#v');await v.locator('#hq').fill(testo);await v.locator('button.hit',{hasText:nome}).first().click();
+  await page.locator('.md').getByRole('button',{name:'✓ Scegli'}).click()}
 const archivio=page=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.coll==='prev'&&d.id==='clienti').data.v);
 
 test.describe('lavoro per cliente dalla Home',()=>{
@@ -17,9 +20,10 @@ test.describe('lavoro per cliente dalla Home',()=>{
     const v=page.locator('#v');
     await expect(v).toContainText('🟢 Timbra entrata');
     await expect(v).toContainText('Timbra per cliente o reseller');
-    await scegli(page,'Pizzeria Mare','Cliente','#v');
-    await expect(v.locator('button.dd').first()).toContainText('1');                 // 1 ticket aperto
-    await expect(v.locator('label.f:has-text("Ticket") select')).toHaveValue('t1');    // un solo ticket: si collega da solo
+    await v.locator('#hq').fill('pm');                                                // iniziali: Pizzeria Mare
+    await expect(v.locator('button.hit',{hasText:'Pizzeria Mare'})).toContainText('1 ticket aperto');
+    await cerca(page,'piz','Pizzeria Mare');
+    await expect(v.locator('.htk button.on')).toHaveText('✓ Forno non scalda');         // un solo ticket: si collega da solo
     await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
     await expect(v).toContainText('🟢 Lavoro in corso');
     await expect(v).toContainText('🎫 Forno non scalda');
@@ -48,7 +52,8 @@ test.describe('lavoro per cliente dalla Home',()=>{
     await expect.poll(async()=>(await t()).status).toBe('Fatto');
     expect((await t()).rep.mat).toEqual([{d:'1 resistenza forno'}]);
     expect((await t()).rep.min).toBe(30);
-    await expect(v).toContainText('▶ Inizia lavoro');                                   // si può iniziare il prossimo
+    await expect(v).toContainText('Cerca cliente o reseller');                          // si può iniziare il prossimo
+    await expect(v.locator('.hgrp')).toContainText('Usati di recente');
     expect(page.errors).toEqual([]);
   });
 
@@ -57,13 +62,10 @@ test.describe('lavoro per cliente dalla Home',()=>{
     await page.goto('/');
     await page.clock.fastForward(2000);await page.locator('.md').getByRole('button',{name:'Più tardi'}).click();   // giorni passati senza timbratura: non c'entrano
     const v=page.locator('#v');
-    await v.getByRole('button',{name:'Tramite reseller'}).click();
-    await scegli(page,'Rete Nord','Reseller','#v');
-    await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();                   // manca la scelta del cliente finale
-    await expect(page.locator('#toast, .toast').last()).toContainText('Senza cliente finale');
-    expect((await works(page)).length).toBe(0);
-    await v.locator('label.f:has-text("Cliente finale") button.dd').click();
-    await page.locator('#ovp button.opt',{hasText:'Senza cliente finale'}).click();
+    await cerca(page,'rete','Rete Nord');
+    await expect(v).toContainText('Cerca il cliente finale');
+    await expect(v.locator('button.hit',{hasText:'Bar Centrale'})).toBeVisible();
+    await v.locator('button.hit',{hasText:'Senza cliente finale'}).click();
     await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
     await expect(v).toContainText('↳ senza cliente finale');
     await expect.poll(async()=>(await works(page)).length).toBe(1);
@@ -75,17 +77,19 @@ test.describe('lavoro per cliente dalla Home',()=>{
     await md.getByRole('button',{name:'Conferma'}).click();
     await expect.poll(async()=>(await works(page))[0].mat).toEqual({used:false});
     // nuovo cliente finale scritto al volo: va sotto Rete Nord
-    await v.getByRole('button',{name:'Tramite reseller'}).click();
-    await scegli(page,'Rete Nord','Reseller','#v');
-    await scegli(page,'Hotel Lago','Cliente finale','#v');
+    await cerca(page,'rn','Rete Nord');
+    await v.locator('#hq').fill('Hotel Lago');
+    await v.locator('button.hit',{hasText:'Crea «Hotel Lago»'}).click();
     await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Hotel Lago')).toMatchObject({rsl:'Rete Nord'});
     await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
     await expect.poll(async()=>(await works(page)).length).toBe(2);
     expect((await works(page)).find(w=>!w.end)).toMatchObject({rsl:'Rete Nord',fin:'Hotel Lago'});
     // nella pagina Clienti il cliente finale è sotto il reseller e si può spostare
     await page.locator('nav').getByRole('button',{name:'Clienti'}).click();
-    await expect(v.locator('.card',{hasText:'Rete Nord'}).first()).toContainText('2 clienti finali');
-    await v.locator('.card',{hasText:'Hotel Lago'}).click();
+    await expect(v.locator('.ctr.sub')).toHaveCount(2);                                 // Bar Centrale e Hotel Lago sotto Rete Nord
+    await v.locator('.ctr',{hasText:'Hotel Lago'}).click();
+    await expect(md).toContainText('Cliente finale di Rete Nord');
+    await md.getByRole('button',{name:'Apri'}).click();
     await md.locator('label.f:has-text("Tipo di cliente") select').selectOption('azienda');
     await expect(md.locator('label.f:has-text("Appartiene a") select')).toHaveValue('Rete Nord');
     await md.locator('label.f:has-text("Appartiene a") select').selectOption('');
@@ -121,10 +125,11 @@ test.describe('dipendente',()=>{
     await page.goto('/');
     await page.clock.fastForward(2000);await page.locator('.md').getByRole('button',{name:'Più tardi'}).click();   // giorni passati senza timbratura: non c'entrano
     const v=page.locator('#v');
-    await scegli(page,'Pizzeria Mare','Cliente','#v');
+    await cerca(page,'pi','Pizzeria Mare');
     await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
     await expect.poll(async()=>(await works(page)).length).toBe(1);
     expect((await works(page))[0]).toMatchObject({uid:EMP.id,cli:'Pizzeria Mare'});
+    await expect(v.locator('#hsec')).toContainText('🟢 Lavoro in corso');
     await expect(page.locator('nav')).not.toContainText('Report aziende');
     expect((await page.fakeDb()).calls.some(c=>c.rpc==='clienti_nomi')).toBe(true);
     expect(page.errors).toEqual([]);
@@ -183,22 +188,22 @@ test.describe('interruttori in Impostazioni',()=>{
   test('GPS acceso mostra il pulsante GPS; RSL spento lascia solo i pulsanti di timbratura',async({page})=>{
     await page.goto('/');
     const v=page.locator('#v'),nav=page.locator('nav');
-    await expect(v).not.toContainText('📍 GPS');                                        // GPS spento di partenza
     await nav.getByRole('button',{name:'Impostazioni'}).click();
-    await v.getByLabel('Attiva GPS').check();
+    await expect(v.getByLabel('GPS automatico')).not.toBeChecked();                     // GPS spento di partenza
+    await v.getByLabel('GPS automatico').check();
     await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.coll==='settings'&&d.id==='rules')?.data.gps).toBe(true);
-    await nav.getByRole('button',{name:'Home'}).click();
-    await expect(v.getByRole('button',{name:'📍 GPS attivo'})).toBeVisible();
+    await v.getByLabel('Coordinate nei report').check();
+    await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.coll==='settings'&&d.id==='rules')?.data.gpsRep).toBe(true);
     await nav.getByRole('button',{name:'Ticket'}).click();
     await page.getByRole('button',{name:'+ Nuovo',exact:true}).click();
     await expect(page.locator('.md').getByRole('button',{name:'📍 GPS attivo'})).toBeVisible();
     await page.locator('.md').getByRole('button',{name:'Annulla'}).click();
     await nav.getByRole('button',{name:'Impostazioni'}).click();
-    await v.getByLabel('Attiva GPS').uncheck();
+    await v.getByLabel('GPS automatico').uncheck();
     await v.getByLabel('Attiva RSL / reseller').uncheck();
     await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.coll==='settings'&&d.id==='rules')?.data).toMatchObject({gps:false,rsl:false});
     await expect(nav).not.toContainText('Report aziende');
-    await nav.getByRole('button',{name:'Home'}).click();
+    await nav.getByRole('button',{name:'Oggi'}).click();
     await expect(v).toContainText('🟢 Timbra entrata');
     await expect(v).not.toContainText('Timbra per cliente o reseller');
     // secondo avviso di uscita a tendina

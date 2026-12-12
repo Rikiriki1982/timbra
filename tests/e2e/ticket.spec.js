@@ -44,6 +44,7 @@ test.describe('storico',()=>{
     await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
     await page.getByRole('button',{name:'📋 Elenco'}).click();
     await page.locator('main').getByText('Pieve del Cairo').click();
+    await page.locator('.md').getByRole('button',{name:'Apri'}).click();
     await page.getByRole('button',{name:'🕓 Storico modifiche'}).click();
     const md=page.locator('.md');
     await expect(md).toContainText('Creato da Titolare Prova');
