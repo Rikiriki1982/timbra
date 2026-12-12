@@ -31,7 +31,7 @@ window.PTP_DITTE={
     document.readyState==="loading"?document.addEventListener("DOMContentLoaded",show):show();
    }}
   /* indirizzo dell'app per inviti e password: porta sempre alla ditta giusta, anche su un telefono nuovo */
-  const root=location.origin+location.pathname.replace(/[^/]*$/,"").replace(/\/preventivi\/$/,"/");
+  const root=location.origin+location.pathname.replace(/[^/]*$/,"").replace(/\/(preventivi|messaggi)\/$/,"/");
   window.PTP_LINK=c===DEF?location.origin+location.pathname:root+"?ditta="+encodeURIComponent(c);
   /* app installata sul telefono: si riapre sulla stessa ditta */
   if(c!==DEF&&document.currentScript){
