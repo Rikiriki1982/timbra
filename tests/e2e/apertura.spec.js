@@ -3,9 +3,9 @@ const {test,expect,seed,EMP}=require('./fixture');
 
 test('il titolare vede tutte le sezioni, senza errori',async({page})=>{
   await page.goto('/');
-  for(const s of['Oggi','Calendario','Richieste','Ticket','Report','Team'])await expect(page.locator('nav')).toContainText(s);
+  for(const s of['Home','Calendario','Richieste','Ticket','Report timbrature','Report aziende','Clienti','Team','Impostazioni'])await expect(page.locator('nav')).toContainText(s);
   await expect(page.locator('#who')).toContainText('Titolare Prova');
-  for(const s of['Calendario','Report','Team','Oggi']){await page.locator('nav').getByRole('button',{name:s}).click();await expect(page.locator('main')).not.toContainText('Caricamento…')}
+  for(const s of['Calendario','Report timbrature','Report aziende','Clienti','Team','Impostazioni','Home']){await page.locator('nav').getByRole('button',{name:s}).click();await expect(page.locator('main')).not.toContainText('Caricamento…')}
   expect(page.errors).toEqual([]);
 });
 
@@ -36,7 +36,7 @@ test.describe('senza accesso',()=>{
 
 test('link con ditta sconosciuta: apre la ditta predefinita',async({page})=>{
   await page.goto('/?ditta=non-esiste');
-  await expect(page.locator('nav')).toContainText('Oggi');
+  await expect(page.locator('nav')).toContainText('Home');
   expect(await page.evaluate(()=>window.PTP_DITTA)).toBe('lumia');
 });
 

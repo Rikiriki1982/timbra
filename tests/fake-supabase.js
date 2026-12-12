@@ -20,8 +20,20 @@ function clock(row,old,uid){
   if(old&&d.status==='Fatto'&&o.status!=='Fatto')for(const k in c)if(c[k].on)c[k]={ms:(+c[k].ms||0)+Math.max(0,t-c[k].on),end:true};
   if(Object.keys(c).length)d.clk=c;return{...row,data:d};
 }
+/* come il trigger work_clock: do = start / pause / resume / stop scrive i tempi del lavoro con l'ora del "server" */
+function wclock(row,old){
+  const d={...row.data},a=d.do,t=Date.now(),o=(old&&old.data)||{};delete d.do;
+  if(a){for(const k of['start','on','ms','end']){delete d[k];if(o[k]!=null)d[k]=o[k]}}
+  const ms=+d.ms||0;
+  if(a==='start'&&!d.start)Object.assign(d,{start:t,on:t,ms:0});
+  else if(a==='pause'&&d.on&&!d.end){d.ms=ms+Math.max(0,t-d.on);delete d.on}
+  else if(a==='resume'&&!d.on&&!d.end)d.on=t;
+  else if(a==='stop'&&!d.end){d.ms=ms+(d.on?Math.max(0,t-d.on):0);delete d.on;d.end=t}
+  return{...row,data:d};
+}
 function stamp(row,old,uid){
   if(row.coll==='tix')return clock(row,old,uid);
+  if(row.coll==='work')return wclock(row,old);
   if(row.coll!=='days')return row;
   const d={...row.data},p=d.punch,o=(old&&old.data)||{},t=now();delete d.punch;
   for(const k of['in','out']){

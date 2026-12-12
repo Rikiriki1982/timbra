@@ -7,7 +7,7 @@ test.describe('con i dati',()=>{
  test.use({db});
  test('mostra usato, rimanente e cosa non si può leggere',async({page})=>{
   await page.goto('/');
-  await page.locator('nav').getByRole('button',{name:'Team'}).click();
+  await page.locator('nav').getByRole('button',{name:'Impostazioni'}).click();
   await page.getByRole('button',{name:'📊 Risorse'}).click();
   const m=page.locator('.md');
   await expect(m.locator('.uso',{hasText:'Spazio database'})).toContainText('Usato 50,0 MB su 500,0 MB · rimangono 450,0 MB');
@@ -27,7 +27,7 @@ test.describe('dipendente',()=>{
  test('non vede il pulsante',async({page})=>{
   await page.goto('/');
   await expect(page.locator('nav')).toBeVisible();
-  const t=page.locator('nav').getByRole('button',{name:'Team'});
+  const t=page.locator('nav').getByRole('button',{name:'Impostazioni'});
   if(await t.count())await t.click();
   await expect(page.getByRole('button',{name:'📊 Risorse'})).toHaveCount(0);
  });

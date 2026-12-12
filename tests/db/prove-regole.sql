@@ -281,4 +281,74 @@ do $$ declare r jsonb := public.uso_risorse(); begin
 end $$;
 reset role;
 
+-- secondo avviso di uscita all'ora scelta in Impostazioni (settings/rules.out2): 19:00, una volta sola; 'off' = spento
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
+insert into public.docs (coll, id, data) values ('settings', 'rules', '{"out2":"19:00"}') on conflict (coll, id) do update set data = public.docs.data || '{"out2":"19:00"}';
+insert into public.docs (coll, id, data) values ('days', '00000000-0000-4000-8000-000000000002_2026-11-19', '{"uid":"00000000-0000-4000-8000-000000000002","date":"2026-11-19","in":"09:00","out":""}');
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-11-19 18:05 Europe/Rome') where tag = 'out') = 1, 'primo avviso di uscita alle 18:05';
+  update public.push_log set at = timestamptz '2026-11-19 18:05 Europe/Rome' where key like 'out:%2026-11-19';
+  assert (select count(*) from public.push_due(timestamptz '2026-11-19 18:59 Europe/Rome') where title = 'Uscita non ancora timbrata') = 0, 'troppo presto per il secondo avviso scelto alle 19:00';
+end $$;
+delete from public.push_log where key like 'out2:%2026-11-19';
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-11-19 19:00 Europe/Rome') where title = 'Uscita non ancora timbrata') = 1, 'alle 19:00 (ora scelta) arriva il secondo avviso';
+end $$;
+update public.docs set data = data || '{"out2":"off"}' where coll = 'settings' and id = 'rules';
+insert into public.docs (coll, id, data) values ('days', '00000000-0000-4000-8000-000000000002_2026-11-20', '{"uid":"00000000-0000-4000-8000-000000000002","date":"2026-11-20","in":"09:00","out":""}');
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-11-20 18:05 Europe/Rome') where tag = 'out') = 1, 'il primo avviso resta anche con il secondo spento';
+  update public.push_log set at = timestamptz '2026-11-20 18:05 Europe/Rome' where key like 'out:%2026-11-20';
+  assert (select count(*) from public.push_due(timestamptz '2026-11-20 23:00 Europe/Rome') where title = 'Uscita non ancora timbrata') = 0, 'secondo avviso spento: non deve arrivare';
+end $$;
+update public.docs set data = data - 'out2' where coll = 'settings' and id = 'rules';
+
+-- lavori per cliente o reseller (Home): Mario inizia, mette in pausa e ferma; gli orari li scrive il server
+insert into public.docs (coll, id, data) values ('prev', 'clienti', '{"v":[{"nome":"Pizzeria Mare","tipo":"azienda","piva":"01234567890","tel":"0382 1"},{"nome":"TecnoService","tipo":"reseller"},{"nome":"Farmacia","tipo":"azienda","rsl":"TecnoService"}]}')
+  on conflict (coll, id) do update set data = excluded.data;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.docs where coll = 'prev' and id = 'clienti') = 0, 'il dipendente non deve leggere l''archivio clienti completo';
+  assert (select count(*) from public.clienti_nomi()) = 3, 'il dipendente deve vedere i nomi dei clienti per le tendine';
+  assert (select rsl from public.clienti_nomi() where nome = 'Farmacia') = 'TecnoService', 'il cliente finale deve dire il suo reseller';
+  begin
+    insert into public.docs (coll, id, data) values ('work', 'w0', '{"uid":"00000000-0000-4000-8000-000000000002","cli":"Pizzeria Mare"}');
+    assert false, 'un lavoro si crea solo con «Inizia lavoro»';
+  exception when raise_exception then null; end;
+  begin
+    insert into public.docs (coll, id, data) values ('work', 'w9', '{"uid":"00000000-0000-4000-8000-000000000001","cli":"Pizzeria Mare","do":"start"}');
+    assert false, 'il dipendente non può iniziare un lavoro a nome di un altro';
+  exception when insufficient_privilege then null; end;
+end $$;
+insert into public.docs (coll, id, data) values ('work', 'w1', '{"uid":"00000000-0000-4000-8000-000000000002","rsl":"TecnoService","fin":"Farmacia","do":"start","start":1,"ms":99999999}');
+update public.docs set data = data || '{"ms":88888888,"end":5}' where id = 'w1';
+select public.cliente_nuovo('  Bar  Sport ', '', 'TecnoService');
+select public.cliente_nuovo('bar sport', 'azienda', '');
+reset role;
+do $$ declare w jsonb := (select data from public.docs where id = 'w1'); begin
+  assert (w->>'ms')::bigint = 0 and w ? 'on' and not w ? 'end' and not w ? 'do' and (w->>'start')::bigint > 1000, 'Inizia lavoro: tempi dal server, non scrivibili a mano';
+  assert (select count(*) from jsonb_array_elements((select data->'v' from public.docs where coll = 'prev' and id = 'clienti')) e where e->>'nome' = 'Bar Sport' and e->>'rsl' = 'TecnoService') = 1, 'il cliente creato al volo entra una volta sola sotto il reseller';
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '', false); end $$;
+update public.docs set data = jsonb_set(data, '{on}', to_jsonb(floor(extract(epoch from now()) * 1000)::bigint - 1800000)) where id = 'w1';
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+update public.docs set data = data || '{"do":"pause"}' where id = 'w1';
+update public.docs set data = data || '{"do":"resume"}' where id = 'w1';
+update public.docs set data = data || '{"do":"stop","mat":{"used":false}}' where id = 'w1';
+reset role;
+do $$ declare w jsonb := (select data from public.docs where id = 'w1'); begin
+  assert (w->>'ms')::bigint between 1800000 and 1860000 and not w ? 'on' and w ? 'end', 'Ferma: circa mezz''ora di lavoro, cronometro fermo';
+  assert w->'mat'->>'used' = 'false', 'deve restare scritto che il materiale non è stato usato';
+end $$;
+-- il titolare vede i lavori di tutti (Report aziende) e può correggere i minuti
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
+set role authenticated;
+update public.docs set data = data || '{"ms":3600000}' where id = 'w1';
+do $$ begin
+  assert (select (data->>'ms')::bigint from public.docs where id = 'w1') = 3600000, 'il titolare può correggere il tempo del lavoro';
+end $$;
+reset role;
+
 select 'Tutte le prove del database sono passate' as esito;

@@ -37,14 +37,14 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
-const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro'},
+const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro',rsl:'Reseller',gps:'Posizione'},
  TXS={Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'};
 function txv(k,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return'—';
  if(k==='status')return TXS[v]||v;if(k==='prio')return(PR[v]||[v])[0];if(k==='due')return fmtD(v);
  if(k==='dur')return v>=60?(Math.floor(v/60)+' h'+(v%60?' '+v%60+' min':'')):v+' min';if(k==='rem')return+v?(v>=1440?'1 giorno':v>=60?(v/60)+' ore':v+' min')+' prima':'nessuno';
  if(k==='assignees')return[].concat(v).map(nm).join(', ');if(k==='uid')return nm(v);if(k==='gnames')return[].concat(v).join(', ');
  if(k==='photo')return v==='[nuova foto]'?'nuova foto':'foto';if(k==='foto')return Array.isArray(v)?v.length+' foto':'—';if(k==='audio')return'vocale';if(k==='desc'){v=String(v);return v.length>80?v.slice(0,80)+'…':v}
- if(k==='clk')return clkTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
+ if(k==='clk')return clkTxt(v);if(k==='gps')return gpsTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
 function txLines(r){const c=r.changes||{};
  if(r.action==='update')return Object.keys(c).filter(k=>TXF[k]&&Array.isArray(c[k])).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k][0])+'  ⇒  '+txv(k,c[k][1])));
  return['status','prio','due','assignees','gnames','photo','audio'].filter(k=>c[k]!=null&&c[k]!==''&&!(Array.isArray(c[k])&&!c[k].length)&&!(k==='status'&&r.action==='insert'&&c[k]==='Fare')).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k])))}
@@ -167,7 +167,7 @@ function vRep(){const csvR=[],u=!isA()?uid:repIds().includes(S.sel||uid)?S.sel||
 function vTeam(){const gn=k=>Object.values(S.groups).filter(g=>(g.members||[]).includes(k)).map(g=>g.name),gl=Object.values(S.groups).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ids=Object.keys(S.staff).sort((a,b)=>nm(a).localeCompare(nm(b)));
  const canEd=(k,s)=>(role==='super'&&k!==uid)||(role==='admin'&&s.role==='user');
  const tg=(k,f,l,s,me)=>E('label',{class:'tgl'},E('input',{type:'checkbox',checked:s[f]!==false,disabled:!me&&!canEd(k,s),onchange:e=>run(db.doc('staff/'+k).update({[f]:e.target.checked}))}),l);
- return E('div',{},E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},'🏢 '+(cf().name||'Ditta non impostata')),role==='super'?E('button',{class:'btn gh sm',onclick:()=>setModal()},'⚙️ Impostazioni'):null),E('div',{class:'mu'},'Entrata '+cf().in+' · Uscita '+cf().out+' · Pausa '+cf().pause+' min · Straordinario da '+cf().ot+' min'),E('div',{class:'mu'},'⏱️ Tolleranza e arrotondamento: '+rndTxt()),isA()?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>rndModal()},'⏱️ Tolleranza e arrotondamento'),E('button',{class:'btn gh sm',onclick:()=>ptModal()},'📋 Tipi di permesso'),E('button',{class:'btn gh sm',onclick:()=>usoModal()},'📊 Risorse'),role==='super'?E('button',{class:'btn gh sm',onclick:()=>fotoSetup()},'📷 Foto su Drive'):null,/^https:\/\//.test(S.settings.company?.backupUrl||'')?E('a',{class:'btn gh sm',href:S.settings.company.backupUrl,target:'_blank',rel:'noopener'},'📁 Cartella backup'):null):null),
+ return E('div',{},
   E('div',{class:'row sp'},E('h2',{},'Team ('+ids.length+')'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:faqModal},'❓ FAQ'),inv?E('button',{class:'btn sm',onclick:()=>inviteModal()},'✉️ Invita'):null)),
   ...ids.map(k=>{const s=S.staff[k],st=s.active===false?['Disattivato','rejected']:s.joined===false?['Invitato','pending']:['Attivo','approved'];
    return E('div',{class:'card'},E('div',{class:'row sp'},E('div',{},E('b',{},nm(k)),E('div',{class:'mu'},(s.email||'')+(gn(k).length?' · 👥 '+gn(k).join(', '):''))),E('div',{class:'row'},E('span',{class:'tag '+st[1]},st[0]),
@@ -183,7 +183,7 @@ function vTeam(){const gn=k=>Object.values(S.groups).filter(g=>(g.members||[]).i
   gl.length?null:E('p',{class:'mu'},'Crea un gruppo (per esempio «Tecnici») per assegnare un ticket a più persone insieme.'),
   inv?null:E('p',{class:'mu'},'Gli inviti funzionano solo nella versione online con Supabase.'))}
 function hrModal(k){const h=hrOf(k),c=cf(),w=wkOf(k),us=E('input',{type:'checkbox',checked:!h.wk});
- const rows=WDO.map(i=>{const x=w[i],on=E('input',{type:'checkbox',checked:!!(x&&x.in&&x.out)}),a=E('input',{type:'time',value:x?.in||c.in}),b=E('input',{type:'time',value:x?.out||c.out}),p=E('select',{},opts(PAUSES,x?.pause??c.pause)),sy=()=>[a,b,p].forEach(e=>e.disabled=!on.checked);on.onchange=sy;sy();
+ const rows=WDO.map(i=>{const x=w[i],on=E('input',{type:'checkbox',checked:!!(x&&x.in&&x.out)}),a=tSel(x?.in||c.in),b=tSel(x?.out||c.out),p=E('select',{},opts(PAUSES,x?.pause??c.pause)),sy=()=>[a,b,p].forEach(e=>e.disabled=!on.checked);on.onchange=sy;sy();
   return{i,on,a,b,p,r:E('div',{class:'wkr'},E('label',{class:'tgl'},on,WDN[i]),a,b,p)}});
  const box=E('div',{},E('div',{class:'wkr mu'},E('span',{},'Giorno'),E('span',{},'Entrata'),E('span',{},'Uscita'),E('span',{},'Pausa')),...rows.map(x=>x.r)),sw=()=>{box.style.display=us.checked?'none':''};us.onchange=sw;sw();
  const num=(v,ph)=>E('input',{type:'number',min:0,step:.5,value:v??'',placeholder:ph||''}),fy=num(h.fy,'es. 160'),py=num(h.py,'es. 104'),d0=E('input',{type:'date',value:h.d0||new Date().getFullYear()+'-01-01'}),f0=E('input',{type:'number',step:.5,value:h.f0??''}),p0=E('input',{type:'number',step:.5,value:h.p0??''});
@@ -206,8 +206,8 @@ const FAQ=[
 ['Come si timbra?','In «Oggi» tocca «Timbra entrata» quando inizi e «Timbra uscita» quando finisci: l\'app calcola da sola ore nette, pausa e straordinario in base agli orari della ditta.'],
 ['Ho dimenticato di timbrare, cosa faccio?','Il giorno dopo l\'app ti mostra i giorni mancanti e ti chiede cosa è successo (ho lavorato, permesso, ferie, malattia, non lavoravo). Se non puoi correggere le timbrature passate, la tua risposta diventa una richiesta che un amministratore approva.'],
 ['Come chiedo un permesso a ore?','In Richieste tocca «+ Nuova», scegli «Permesso», il tipo (ROL, visita medica, Legge 104…) e «A ore» con l\'orario, per esempio dalle 16:00 alle 18:00. Per un giorno intero scegli «Giornata intera»; per le ferie l\'orario non serve. Quando il permesso è approvato, in «Oggi» vedi l\'uscita (o l\'entrata) prevista e il promemoria arriva a quell\'ora.'],
-['Come funziona la tolleranza su entrata e uscita?','Il Proprietario o un Admin la imposta in Team, «⏱️ Tolleranza e arrotondamento». Per esempio con orario 8:00 e tolleranza in entrata di 10 minuti, chi timbra alle 8:10 conta come entrato alle 8:00; chi timbra alle 8:11 conta l\'orario reale (con l\'eventuale arrotondamento). In uscita è lo stesso: con orario 17:00 e tolleranza 10 minuti, chi esce alle 16:50 conta 17:00. Si usa l\'orario di ogni dipendente, anche spostato da un permesso a ore. L\'orario reale timbrato resta sempre salvato.'],
-['Come funziona l\'arrotondamento degli orari?','Il Proprietario o un Admin lo imposta in Team, «⏱️ Tolleranza e arrotondamento»: per esempio entrata a 15 minuti in avanti (9:10 diventa 9:15) e uscita a 15 minuti indietro (18:10 diventa 18:00), e lo straordinario a blocchi di 30 minuti. L\'orario reale timbrato resta sempre salvato e si vede nel report tra parentesi; l\'arrotondamento cambia solo le ore calcolate.'],
+['Come funziona la tolleranza su entrata e uscita?','Il Proprietario o un Admin la imposta in Impostazioni, «⏱️ Tolleranza e arrotondamento». Per esempio con orario 8:00 e tolleranza in entrata di 10 minuti, chi timbra alle 8:10 conta come entrato alle 8:00; chi timbra alle 8:11 conta l\'orario reale (con l\'eventuale arrotondamento). In uscita è lo stesso: con orario 17:00 e tolleranza 10 minuti, chi esce alle 16:50 conta 17:00. Si usa l\'orario di ogni dipendente, anche spostato da un permesso a ore. L\'orario reale timbrato resta sempre salvato.'],
+['Come funziona l\'arrotondamento degli orari?','Il Proprietario o un Admin lo imposta in Impostazioni, «⏱️ Tolleranza e arrotondamento»: per esempio entrata a 15 minuti in avanti (9:10 diventa 9:15) e uscita a 15 minuti indietro (18:10 diventa 18:00), e lo straordinario a blocchi di 30 minuti. L\'orario reale timbrato resta sempre salvato e si vede nel report tra parentesi; l\'arrotondamento cambia solo le ore calcolate.'],
 ['Come chiedo ferie, permessi o malattia?','Dalla scheda Richieste scegli il tipo e le date. Ferie e permessi restano «In attesa» finché un amministratore li approva o li rifiuta; la malattia viene registrata subito. Puoi anche chiedere la modifica di un giorno dal calendario.'],
 ['Se sono in ferie, l\'app mi chiede di timbrare?','No. Dal primo all\'ultimo giorno della richiesta (anche se ancora in attesa) niente popup, niente promemoria e niente notifiche di timbratura; i giorni coperti non compaiono tra quelli mancanti. Dal giorno dopo si riparte.'],
 ['Come funzionano i promemoria?','Se all\'orario di entrata non hai timbrato, o a quello di uscita non hai chiuso la giornata, ricevi un avviso: popup nell\'app e, con le notifiche attive, anche una notifica sul telefono ad app chiusa. Nei tuoi giorni di riposo e nelle festività non arrivano.'],
@@ -238,9 +238,10 @@ const FAQ=[
 ['Cosa possono fare i ruoli?','Utente: timbra e gestisce le proprie richieste e i propri ticket, secondo i permessi dati. Admin e Proprietario: vedono tutto, approvano richieste, assegnano ticket, gestiscono il team e i report. Il Proprietario può anche cambiare i ruoli e le impostazioni della ditta.'],
 ['Il Proprietario deve timbrare?','Dipende da lui: nella sua scheda in Team l\'interruttore «Voglio timbrare anch\'io» decide se vede i pulsanti di timbratura, riceve i promemoria e compare nei report.'],
 ['Come cedo la proprietà?','Il Proprietario, nella sua scheda in Team, usa «Trasferisci la proprietà a un altro Admin». Il nuovo Proprietario deve essere un Admin attivo che ha già fatto l\'accesso; chi cede diventa Admin.'],
-['Dove trovo i report?','Nella scheda Report scegli mese e persona: vedi ore, straordinari, ferie, malattie e permessi. Puoi esportare un PDF con l\'intestazione della ditta (logo, indirizzo, P.IVA), con le firme in fondo, oppure il file CSV per il consulente. C\'è anche il PDF riepilogativo di tutto il team.'],
-['Dove sono i backup?','Ogni sera alle 20:34 viene salvata una copia completa di Timbra: timbrature, richieste, ticket, preventivi, account, vocali e codice dell\'app. Restano gli ultimi 14 giorni in una cartella di Google Drive privata (apribile solo dall\'account del titolare). Proprietario e Admin la aprono da Team con «📁 Cartella backup»; il link si imposta in Team → ⚙️ Impostazioni, campo «Cartella dei backup».'],
-['Come ripristino Timbra se qualcosa si rompe?','1) Team → «📁 Cartella backup». 2) Apri la cartella del giorno PRIMA del problema (es. 2026-12-08). 3) Scarica il file RIPRISTINA.html e aprilo con doppio clic sul computer. 4) La pagina chiede «Cosa è successo?» e ti guida un passo alla volta: i pulsanti «Copia» copiano tutto da soli, tu incolli con Ctrl+V su Supabase e premi Run. Attenzione: quello inserito dopo l\'ora del backup si perde. Nel dubbio, prima di ripristinare chiedi aiuto.'],
+['Dove trovo i report?','Nella scheda «Report timbrature» scegli mese e persona: vedi ore, straordinari, ferie, malattie e permessi. Puoi esportare un PDF con l\'intestazione della ditta (logo, indirizzo, P.IVA), con le firme in fondo, oppure il file CSV per il consulente. C\'è anche il PDF riepilogativo di tutto il team.'],
+['Come timbro un lavoro per un cliente o un reseller?','Nella Home, sotto i pulsanti di entrata e uscita, c\'è «Timbra per cliente o reseller». Scegli «Cliente diretto» oppure «Tramite reseller» (e poi il suo cliente finale, o «Senza cliente finale»). Se il cliente non c\'è, scrivi il nome e premi «+ Crea»: un cliente finale nuovo va da solo sotto il reseller. Se c\'è un solo ticket aperto si collega da solo. Premi «▶ Inizia lavoro»; alla fine «⏹ Ferma» chiede se chiudere il ticket e se hai usato materiale. Le ore finiscono nel «Report aziende», diviso per chi paga. Il Proprietario o un Admin può spegnere questa parte in Impostazioni, «Attiva RSL / reseller».'],
+['Dove sono i backup?','Ogni sera alle 20:34 viene salvata una copia completa di Timbra: timbrature, richieste, ticket, preventivi, account, vocali e codice dell\'app. Restano gli ultimi 14 giorni in una cartella di Google Drive privata (apribile solo dall\'account del titolare). Proprietario e Admin la aprono da Impostazioni con «📁 Cartella backup»; il link si imposta in Impostazioni → «🏢 Dati ditta e logo», campo «Cartella dei backup».'],
+['Come ripristino Timbra se qualcosa si rompe?','1) Impostazioni → «📁 Cartella backup». 2) Apri la cartella del giorno PRIMA del problema (es. 2026-12-08). 3) Scarica il file RIPRISTINA.html e aprilo con doppio clic sul computer. 4) La pagina chiede «Cosa è successo?» e ti guida un passo alla volta: i pulsanti «Copia» copiano tutto da soli, tu incolli con Ctrl+V su Supabase e premi Run. Attenzione: quello inserito dopo l\'ora del backup si perde. Nel dubbio, prima di ripristinare chiedi aiuto.'],
 ['L\'app non funziona: cosa faccio?','Spesso non serve ripristinare. 1) Prova da un altro telefono o dal computer: se funziona, chiudi e riapri l\'app (sul computer Ctrl+F5). 2) Senza internet si può timbrare lo stesso: la timbratura resta sul telefono (📴) e parte da sola quando torna la rete. 3) Il titolare apre supabase.com: se il progetto è «Paused» preme «Restore project». 4) Se non si risolve, intanto si segnano le presenze su carta (nome, data, entrata, uscita, firma) e si inseriscono dopo con Calendario → Modifica presenza.'],
 ['Come metto il logo della ditta?','Il Proprietario apre Team → Impostazioni, carica il logo e scrive l\'intestazione (indirizzo, P.IVA, contatti). Il logo compare in alto nell\'app e nell\'intestazione dei PDF.']
 ];
@@ -278,11 +279,14 @@ const autoReadDone=new Set();function autoRead(){if(typeof navigator!=='undefine
  for(const n of Object.values(S.notifs||{}))if(n.to===uid&&!n.read&&!autoReadDone.has(n.id)&&((n.kind==='ticket'&&S.tab==='tix')||(n.kind==='decision'&&S.tab==='req')||(+n.created||0)<old)){autoReadDone.add(n.id);db.doc('notifs/'+n.id).update({read:true}).catch(()=>autoReadDone.delete(n.id))}}
 function render(){if(!uid)return;syncPunchNote();autoRead();role=S.staff[uid]?.role||'user';const y=scrollY;
  $('#who').textContent=nm(uid);{const un=myN().filter(n=>!n.read).length;$('#bell').textContent='🔔'+(un?' '+un:'')}{const L=$('#logo'),lg=cf().logo;if(lg){if(L.getAttribute('src')!==lg)L.src=lg;L.hidden=false}else{L.hidden=true;L.removeAttribute('src')}$('header h1').textContent=(lg?'':'⏱️ ')+(cf().name||'Presenze & Ticket Pro');document.title=cf().name?cf().name+' · Presenze':'Presenze & Ticket Pro'}$('#role').textContent={super:'Proprietario',admin:'Admin',user:'Utente'}[role];
- const tabs=[['oggi','⏱️','Oggi'],['cal','📅','Calendario'],['req','📝','Richieste'],['tix','🎫','Ticket'],['rep','📊','Report'],...(isA()?[['team','👥','Team']]:[])];
- const pend=Object.values(S.reqs).filter(q=>q.status==='pending').length;
- $('#nav').replaceChildren(...tabs.map(([k,i,l])=>E('button',{class:S.tab===k||(k==='tix'&&S.tab==='cli')?'on':'',onclick:()=>{S.tab=k;S.sel=null;render()}},E('span',{},i),l,k==='req'&&isA()&&pend?E('i',{},pend):null)));
- if((S.tab==='team'||S.tab==='cli')&&!isA())S.tab='oggi';
- $('#v').classList.toggle('wide',S.tab==='tix'&&(S.tv||tvDef())==='mese');$('#v').replaceChildren({oggi:vOggi,cal:vCal,req:vReq,tix:vTix,rep:vRep,team:vTeam,cli:vCli}[S.tab]());scrollTo(0,y)}
+ // menu: sul telefono Home, Ticket, Calendario e Altro (griglia a quadretti); sul PC menu laterale con tutte le voci
+ const pend=Object.values(S.reqs).filter(q=>q.status==='pending').length,bd=k=>k==='req'&&isA()&&pend?E('i',{},pend):null,more=navMore(),inMore=more.some(x=>x[0]===S.tab)||S.tab==='altro';
+ const nb=([k,i,l],c)=>E('button',{class:(c||'')+(S.tab===k||(k==='tix'&&S.tab==='cli'&&!isA())?' on':''),onclick:()=>navGo(k)},E('span',{},i),l,bd(k));
+ $('#nav').replaceChildren(...[['oggi','🏠','Home'],['tix','🎫','Ticket'],['cal','📅','Calendario']].map(x=>nb(x)),E('hr',{class:'pc'}),...more.map(x=>nb(x,'pc')),
+  E('button',{class:'tel'+(inMore?' on':''),onclick:()=>navGo('altro')},E('span',{},'▦'),'Altro',isA()&&pend?E('i',{},pend):null));
+ if((S.tab==='team'||S.tab==='cli'||S.tab==='repa')&&!isA())S.tab='oggi';
+ const back=inMore&&S.tab!=='altro'&&!matchMedia('(min-width:900px)').matches?E('button',{class:'btn gh sm',style:'margin-bottom:10px',onclick:()=>navGo('altro')},'‹ Altro'):null;
+ $('#v').classList.toggle('wide',S.tab==='tix'&&(S.tv||tvDef())==='mese');$('#v').replaceChildren(...[back,({oggi:vHome,cal:vCal,req:vReq,tix:vTix,rep:vRep,team:vTeam,cli:vCli,repa:vRepA,set:vSet,altro:vAltro}[S.tab]||vHome)()].filter(Boolean));scrollTo(0,y)}
 
 /* completamento del ticket: materiale usato (dal listino o a mano, con seriali), ore di lavoro, note e link alla pagina OneNote (campo rep).
    matPrev = materiale previsto, copiato dal preventivo quando il ticket nasce da un preventivo accettato. */
@@ -295,10 +299,10 @@ let LST=null;
 async function lstVoci(){if(LST)return LST;try{LST=window.ptpCat?(await ptpCat.voci()||[]):[]}catch(e){LST=[]}
  LST=LST.map(v=>({c:v.codice||'',l:[v.codice,v.titolo].filter(Boolean).join(' - ')||String(v.descr||'').split('\n')[0],um:v.um||''})).filter(v=>v.l);return LST}
 function repView(t){const r=t.rep;
- if(!r||!((r.mat||[]).length||r.min||r.link||r.note))return t.status!=='Fatto'&&(t.matPrev||[]).length?E('div',{class:'card',style:'margin:8px 0'},E('b',{},'📦 Materiale previsto'+(t.preventivo?.numero?' (preventivo '+t.preventivo.numero+')':'')),E('ul',{style:'margin:4px 0 0;padding-left:20px'},t.matPrev.map(matLi))):null;
+ if(!r||!((r.mat||[]).length||r.min||r.link||r.note||r.noMat))return t.status!=='Fatto'&&(t.matPrev||[]).length?E('div',{class:'card',style:'margin:8px 0'},E('b',{},'📦 Materiale previsto'+(t.preventivo?.numero?' (preventivo '+t.preventivo.numero+')':'')),E('ul',{style:'margin:4px 0 0;padding-left:20px'},t.matPrev.map(matLi))):null;
  return E('div',{class:'card',style:'margin:8px 0'},E('b',{},'🧰 Lavoro svolto'),
   r.min?E('div',{},E('span',{class:'mu'},'Ore di lavoro: '),fmtMin(r.min)):null,
-  (r.mat||[]).length?E('div',{},E('span',{class:'mu'},'Materiale usato:'),E('ul',{style:'margin:4px 0 0;padding-left:20px'},r.mat.map(matLi))):null,
+  (r.mat||[]).length?E('div',{},E('span',{class:'mu'},'Materiale usato:'),E('ul',{style:'margin:4px 0 0;padding-left:20px'},r.mat.map(matLi))):r.noMat?E('div',{},E('span',{class:'mu'},'Materiale usato: '),'nessuno'):null,
   r.note?E('p',{style:'white-space:pre-wrap;margin:4px 0'},r.note):null,
   okLink(r.link)?E('a',{class:'btn gh sm',href:r.link,target:'_blank',rel:'noopener',style:'text-decoration:none;display:inline-block;margin-top:6px'},'📓 Apri pagina OneNote'):null,
   r.by?E('div',{class:'mu',style:'font-size:12px;margin-top:4px'},'Inserito da '+nm(r.by)+(r.at?' il '+fmtI(r.at):'')):null)}
@@ -317,11 +321,12 @@ async function clkDo(t,a){let f;try{await db.doc('tix/'+t.id).update({clk_do:a})
  toast({start:'▶ Lavoro avviato',pause:'⏸ Lavoro in pausa',stop:'⏹ Lavoro finito: '+fmtMin(Math.round(clkMs(c)/60000))}[a]);
  if(a==='stop'&&x.status!=='Fatto'&&canRep(x))return doneModal(x);tixDetail(x)}
 /* storico del cliente: tutti i ticket collegati allo stesso cliente e (per Proprietario e Admin) i suoi preventivi */
-async function cliHist(nome){const k=cliKey(nome),l=Object.values(S.tix).filter(t=>cliKey(t.cliente?.nome)===k).sort((a,b)=>(b.due||'').localeCompare(a.due||'')||(b.created||0)-(a.created||0));
+async function cliHist(nome){const k=cliKey(nome),l=Object.values(S.tix).filter(t=>cliKey(t.cliente?.nome)===k||cliKey(t.rsl?.nome)===k).sort((a,b)=>(b.due||'').localeCompare(a.due||'')||(b.created||0)-(a.created||0));
  let pv=[];const pc=db.collection('prevq');if(isA()&&pc.list)try{pv=(await pc.list()).filter(q=>cliKey(q?.cliente?.nome)===k).sort((a,b)=>(b.data||'').localeCompare(a.data||''))}catch(e){}
  const ore=l.reduce((s,t)=>s+(+t.rep?.min||0),0),ST2={bozza:'Bozza',inviato:'Inviato',accettato:'Accettato',rifiutato:'Rifiutato'};
  modal('📂 '+nome.trim(),E('div',{},E('p',{class:'mu'},l.length+(l.length===1?' intervento':' interventi')+(ore?' · '+fmtMin(ore)+' di lavoro registrate':'')),
   ...l.map(t=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:8px 10px',onclick:()=>tixDetail(t)},E('b',{},t.title),E('div',{class:'mu'},[t.due?fmtD(t.due):'senza data',{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status,t.rep?.min?fmtMin(+t.rep.min):''].filter(Boolean).join(' · ')))),
+  ...(wl=>wl.length?[E('h3',{style:'margin-top:12px'},'⏱️ Lavori ('+fmtMin(wl.reduce((a,w)=>a+wMin(w),0))+')'),...wl.map(w=>E('div',{class:'mu',style:'margin:4px 0'},[dL(wDate(w)),w.rsl&&cliKey(w.rsl)===k?wWho(w):'',w.tixT?'🎫 '+w.tixT:'',nm(w.uid),fmtMin(wMin(w))].filter(Boolean).join(' · ')))]:[])(Object.values(S.work||{}).filter(w=>w.end&&[w.cli,w.rsl,w.fin].some(x=>cliKey(x)===k)).sort((a,b)=>(b.start||0)-(a.start||0))),
   pv.length?E('h3',{style:'margin-top:12px'},'📄 Preventivi'):null,...pv.map(q=>E('div',{class:'mu',style:'margin:4px 0'},'n. '+(q.numero||'—')+' del '+(q.data?fmtD(q.data):'—')+' · '+(ST2[q.stato]||'Bozza')+(q.oggetto?' · '+q.oggetto:'')))),
   [E('button',{class:'btn',onclick:close},'Chiudi')])}
 /* pagina Clienti (Proprietario e Admin): l'archivio clienti dei preventivi (prev/clienti) più i clienti scritti nei ticket
@@ -333,7 +338,7 @@ const CTIPI=[['privato','👤 Privato','👤 Privati'],['azienda','🏢 Azienda'
 async function cliHid(){try{const v=(await db.doc('prev/clienti-nascosti').get()).data()?.v;return Array.isArray(v)?v.filter(x=>x?.k):[]}catch(e){return null}}
 async function cliAll(){let a=[];try{const v=(await db.doc('prev/clienti').get()).data()?.v;a=(Array.isArray(v)?v:[]).filter(c=>cliKey(c?.nome))}catch(e){}
  const m=new Map(a.map(c=>[cliKey(c.nome),{...c}])),n={},h=new Map((await cliHid()||[]).map(x=>[x.k,+x.at||0]));
- Object.values(S.tix).forEach(t=>{const k=cliKey(t.cliente?.nome);if(!k||isInt(k))return;n[k]=(n[k]||0)+1;if(!m.has(k)&&!(h.has(k)&&(t.created||0)<=h.get(k)))m.set(k,{nome:t.cliente.nome.replace(/\s+/g,' ').trim(),email:t.cliente.email||'',esecutiva:t.addr||'',nuovo:true})});
+ Object.values(S.tix).forEach(t=>{const k=cliKey(t.cliente?.nome);if(!k||isInt(k))return;n[k]=(n[k]||0)+1;if(!m.has(k)&&!(h.has(k)&&(t.created||0)<=h.get(k)))m.set(k,{nome:t.cliente.nome.replace(/\s+/g,' ').trim(),email:t.cliente.email||'',esecutiva:t.addr||'',nuovo:true,...(t.rsl?.nome?{rsl:t.rsl.nome}:{})})});
  return[...m.values()].map(c=>({...c,nt:n[cliKey(c.nome)]||0})).sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'it',{sensitivity:'base'}))}
 const cliTodo=c=>c.nuovo||!ctN(c.tipo);
 function vCli(){if(!S.cli){S.cli={l:null};cliAll().then(l=>{if(S.cli){S.cli.l=l;if(S.tab==='cli')render()}})}
@@ -341,30 +346,38 @@ function vCli(){if(!S.cli){S.cli={l:null};cliAll().then(l=>{if(S.cli){S.cli.l=l;
  const cnt=k=>!l?0:k==='tutti'?l.length:k==='todo'?l.filter(cliTodo).length:l.filter(c=>c.tipo===k).length;
  const tabs=E('div',{class:'row',style:'flex-wrap:wrap;margin:8px 0'},...[['tutti','Tutti'],...CTIPI.map(x=>[x[0],x[2]]),['todo','⚠️ Da completare']].map(([k,lb])=>E('button',{class:'btn sm'+(f===k?'':' gh'),onclick:()=>{S.cliF=k;render()}},lb+' ('+cnt(k)+')')));
  const draw=()=>{if(!l)return box.replaceChildren(E('p',{class:'mu'},'⏳ Carico i clienti…'));const w=cmpN(q.value);
-  const v=l.filter(c=>(f==='tutti'||(f==='todo'?cliTodo(c):c.tipo===f))&&(!w||cmpN([c.nome,c.legale,c.esecutiva,c.tel,c.email,c.piva,c.ref].join(' ')).includes(w)));
-  box.replaceChildren(...(v.length?v.map(c=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:10px 12px',onclick:()=>cliEdit(c)},
-   E('div',{class:'row sp'},E('b',{},c.nome),E('span',{class:'mu'},cliTodo(c)?'⚠️ Da completare':ctN(c.tipo))),
+  const hit=c=>!w||cmpN([c.nome,c.legale,c.esecutiva,c.tel,c.email,c.piva,c.ref,c.rsl].join(' ')).includes(w),rk=new Set(l.filter(c=>c.tipo==='reseller').map(c=>cliKey(c.nome))),
+   fin=c=>c.tipo!=='reseller'&&c.rsl&&rk.has(cliKey(c.rsl)),kids=r=>l.filter(c=>fin(c)&&cliKey(c.rsl)===cliKey(r.nome));
+  // i clienti finali stanno sotto il loro reseller (in «Tutti» e «Reseller»); negli altri filtri compaiono con «↳ reseller»
+  const tree=f==='tutti'||f==='reseller',v=l.filter(c=>(f==='tutti'?!fin(c):f==='reseller'?c.tipo==='reseller':f==='todo'?cliTodo(c):c.tipo===f)&&(hit(c)||(c.tipo==='reseller'&&tree&&kids(c).some(hit))));
+  const one=(c,sub)=>E('div',{class:'card',style:'margin:6px 0;cursor:pointer;padding:10px 12px'+(sub?';margin-left:18px;border-left:4px solid var(--bd)':''),onclick:()=>cliEdit(c)},
+   E('div',{class:'row sp'},E('b',{},(c.tipo==='reseller'?'🤝 ':'')+c.nome),E('span',{class:'mu'},cliTodo(c)?'⚠️ Da completare':ctN(c.tipo))),
+   fin(c)&&!sub?E('div',{class:'mu'},'↳ cliente finale di '+c.rsl):null,
    cliAddr(c)?E('div',{class:'mu'},'📍 '+cliAddr(c)):null,
-   E('div',{class:'mu'},[c.tel?'📞 '+c.tel:'',c.email?'✉️ '+c.email:'',c.nt?'🎫 '+c.nt+' ticket':''].filter(Boolean).join(' · ')||'Nessun contatto'))):[E('p',{class:'mu'},l.length?'Nessun cliente trovato.':'Nessun cliente ancora: si aggiungono da soli quando li scrivi in un ticket o in un preventivo.')]))};
+   E('div',{class:'mu'},[c.tel?'📞 '+c.tel:'',c.email?'✉️ '+c.email:'',c.nt?'🎫 '+c.nt+' ticket':'',c.tipo==='reseller'?kids(c).length+' clienti finali':''].filter(Boolean).join(' · ')||'Nessun contatto'));
+  box.replaceChildren(...(v.length?v.flatMap(c=>c.tipo==='reseller'&&tree?[one(c),...kids(c).filter(x=>hit(x)||hit(c)).map(x=>one(x,1)),E('button',{class:'btn gh sm',style:'margin:0 0 8px 18px',onclick:()=>cliEdit({nome:'',tipo:'',rsl:c.nome},true)},'+ Cliente finale di '+c.nome)]:[one(c)]):[E('p',{class:'mu'},l.length?'Nessun cliente trovato.':'Nessun cliente ancora: si aggiungono da soli quando li scrivi in un ticket o in un preventivo.')]))};
  q.addEventListener('input',()=>{S.cliQ=q.value;draw()});draw();
- return E('div',{},E('div',{class:'row sp'},E('h2',{},'👥 Clienti'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tab='tix';render()}},'← Ticket'),E('button',{class:'btn sm',onclick:()=>cliEdit({nome:'',tipo:''},true)},'+ Nuovo cliente'))),tabs,q,box)}
+ return E('div',{},E('div',{class:'row sp'},E('h2',{},'👥 Clienti'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tab='tix';render()}},'← Ticket'),E('button',{class:'btn sm',onclick:()=>cliEdit({nome:'',tipo:''},true)},'+ Nuovo cliente'),E('button',{class:'btn gh sm',onclick:()=>cliEdit({nome:'',tipo:'reseller'},true)},'+ Reseller'))),tabs,q,box)}
 function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',{type:ty||'text',value:c[k]||'',placeholder:ph||''}),E('label',{class:'f'},E('span',{},lb),F[k]));
- const tp=E('select',{},opts([['','— scegli —'],...CTIPI.map(x=>[x[0],x[1]])],ctN(c.tipo)?c.tipo:(!isNew&&c.piva?'azienda':''))),nl=E('span',{});
+ const tp=E('select',{},opts([['','— scegli —'],...CTIPI.map(x=>[x[0],x[1]])],ctN(c.tipo)?c.tipo:(!isNew&&c.piva?'azienda':''))),nl=E('span',{}),
+  rsL=(S.cli?.l||[]).filter(x=>x.tipo==='reseller'&&cliKey(x.nome)!==cliKey(o)).map(x=>x.nome),
+  rs=E('select',{},opts([['','Nessun reseller (cliente diretto)'],...[...new Set([...rsL,...(c.rsl&&!rsL.some(n=>cliKey(n)===cliKey(c.rsl))?[c.rsl]:[])])].map(n=>[n,'🤝 '+n])],c.rsl||'')),rsF=fld('Appartiene a',rs);
  const rows={nome:inp('nome','',''),piva:inp('piva','Partita IVA','11 cifre'),cf:inp('cf','Codice fiscale',''),legale:inp('legale','Indirizzo (via, numero, città)','Es. Via Roma 1, Pavia'),cap:inp('cap','CAP',''),prov:inp('prov','Provincia','Es. PV'),
   esecutiva:inp('esecutiva','Indirizzo per gli interventi (se diverso)','Es. Via Po 5, Voghera'),ref:inp('ref','Referente',''),tel:inp('tel','Telefono','','tel'),email:inp('email','Email','','email'),sdi:inp('sdi','Codice SDI o PEC','')};
  rows.nome.firstChild.replaceWith(nl);
- const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'')};tp.addEventListener('change',upd);upd();
- modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),...Object.values(rows)),
-  [!isNew&&c.nt?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew?E('button',{class:'btn gh er',onclick:()=>cliDel(c)},'Elimina'):null,cancel(),
+ const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'');rsF.style.display=tp.value==='reseller'?'none':''};tp.addEventListener('change',upd);upd();
+ modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),rsF,...Object.values(rows)),
+  [!isNew?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew?E('button',{class:'btn gh er',onclick:()=>cliDel(c)},'Elimina'):null,cancel(),
    E('button',{class:'btn',onclick:async ev=>{const v={};for(const k in F)v[k]=F[k].value.replace(/\s+/g,' ').trim();v.prov=v.prov.toUpperCase();
     if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value)return toast('Scegli se è privato, azienda o reseller');
     if(isInt(v.nome))return toast('È la tua ditta: per i lavori interni usa la spunta «🏠 Lavoro interno» nel ticket');
     if(v.piva&&tp.value!=='privato'&&v.piva.replace(/\D/g,'').length!==11&&!confirm('La partita IVA italiana ha 11 cifre. Salvo lo stesso?'))return;
     if(tp.value==='privato'){v.piva='';v.ref='';v.sdi=''}
-    ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v}))toast('Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
+    v.rsl=tp.value==='reseller'?'':rs.value;
+    ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v}))toast(v.rsl&&cliKey(v.rsl)!==cliKey(c.rsl)?'Cliente salvato sotto '+v.rsl+' ✅':c.rsl&&!v.rsl&&!isNew?'Cliente spostato tra i clienti diretti ✅':'Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
 /* toglie il cliente dall'elenco. Ticket e preventivi già fatti non si toccano: il nome resta scritto lì e lo storico si legge ancora */
 function cliDel(c){const o=c.nome,nt=c.nt||0;
- ask('Togliere «'+o+'» dall\'elenco clienti?'+(nt?' I suoi '+(nt===1?'1 ticket resta':nt+' ticket restano')+' com\'erano, col nome scritto, e anche i preventivi. Se gli fai un ticket nuovo, il cliente ricompare.':' I suoi preventivi restano.'),async()=>{
+ ask('Togliere «'+o+'» dall\'elenco clienti?'+(c.tipo==='reseller'?' I suoi clienti finali diventano clienti diretti.':'')+(nt?' I suoi '+(nt===1?'1 ticket resta':nt+' ticket restano')+' com\'erano, col nome scritto, e anche i preventivi. Se gli fai un ticket nuovo, il cliente ricompare.':' I suoi preventivi restano.'),async()=>{
   if(nt){const h=await cliHid();if(!h)return toast('Senza internet: riprova più tardi');const k=cliKey(o);
    if(!await run(db.doc('prev/clienti-nascosti').set({v:[...h.filter(x=>x.k!==k),{k,at:Date.now()}]})))return}
   if(c.nuovo){S.cli=null;render();toast('Cliente tolto dall\'elenco')}else if(await cliPut(o,null))toast('Cliente tolto dall\'elenco')})}
@@ -372,8 +385,11 @@ function cliDel(c){const o=c.nome,nt=c.nt||0;
 async function cliPut(old,val){const r=db.doc('prev/clienti');let a;try{const v=(await r.get()).data()?.v;a=Array.isArray(v)?v.slice():[]}catch(e){err(e);return false}
  const ko=cliKey(old),i=ko?a.findIndex(x=>cliKey(x?.nome)===ko):-1;
  if(val&&a.some((x,j)=>j!==i&&cliKey(x?.nome)===cliKey(val.nome))){toast('Esiste già un cliente con questo nome');return false}
+ const wasR=i>=0&&a[i]?.tipo==='reseller';
  if(!val){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]={...a[i],...val};else a.push(val);
- if(!await run(r.set({v:a})))return false;close();S.cli=null;render();return true}
+ // reseller rinominato: i suoi clienti finali lo seguono; reseller tolto (o non più reseller): diventano clienti diretti
+ if(wasR&&ko)a.forEach((x,j)=>{if(x&&cliKey(x.rsl)===ko)a[j]=val&&val.tipo==='reseller'?{...x,rsl:val.nome}:{...x,rsl:''}});
+ if(!await run(r.set({v:a})))return false;close();S.cli=null;clReset();render();return true}
 /* all'uscita il lavoro in corso sui ticket va in pausa da solo (il ticket può durare più giorni);
    all'entrata del giorno dopo l'app chiede se riprenderlo */
 async function clkPauseAll(){const l=Object.values(S.tix).filter(t=>t.status!=='Fatto'&&t.clk?.[uid]?.on);for(const t of l){try{await db.doc('tix/'+t.id).update({clk_do:'pause'})}catch(e){}}
@@ -410,19 +426,25 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
  msg=E('p',{style:'color:#e00018;margin:0'}),
  start=(r.mat||[]).length?r.mat:(t.matPrev||[]).length?t.matPrev:[{}];
  start.forEach(addRow);
+ // domanda obbligatoria: hai usato materiale? (con «No» resta scritto che non è stato usato: rep.noMat)
+ let mq=r.noMat?'no':(r.mat||[]).length||(t.matPrev||[]).length?'si':null;
+ const matBox=E('div',{class:'f'},E('span',{},'Materiale usato'+(!(r.mat||[]).length&&(t.matPrev||[]).length?' (dal preventivo: correggi se serve)':'')),rows,E('button',{class:'btn gh sm',onclick:()=>addRow().focus()},'➕ Aggiungi materiale')),
+  mqB=E('div',{class:'ch'}),mqD=()=>{mqB.replaceChildren(...[['si','Sì'],['no','No']].map(([v,l])=>E('button',{type:'button',class:mq===v?'on':'',onclick:()=>{mq=v;mqD()}},l)));matBox.style.display=mq==='si'?'':'none'};mqD();
  let zero0=false;
  const save=()=>{const h=+hh.value||0,m=+mm.value||0,min=h*60+m,link=ln.value.trim();
   if(h<0||m<0||m>59||h>999||!Number.isInteger(h)||!Number.isInteger(m)){msg.textContent='Controlla le ore di lavoro.';return}
   if(link&&!okLink(link)){msg.textContent='Il link della pagina OneNote deve iniziare con https://';return}
+  if(!mq){msg.textContent='Rispondi alla domanda «Hai usato materiale?».';return}
   if(!min&&!zero0){zero0=true;msg.textContent='Non hai scritto le ore di lavoro. Se è giusto così (per esempio un sopralluogo veloce) premi di nuovo.';hh.focus();return}
-  const mat=[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
-   u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now()}};
+  const mat=mq==='no'?[]:[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
+   u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now(),...(mq==='no'?{noMat:true}:{})}};
+  if(mq==='si'&&!mat.length){msg.textContent='Scrivi il materiale usato, oppure rispondi «No».';return}
   if(!done){u.status='Fatto';u.doneAt=Date.now()}
   if(r.cli)u.rep.cli=r.cli;if(r.inv)u.rep.inv=r.inv;                 // dati del cliente e invio del rapporto restano
   run(db.doc('tix/'+t.id).update(u));close();toast(done?'Materiale e ore salvati':'Ticket completato: spostato in Archivio 🗄');return{...t,...u}},
   send=()=>{const x=save();if(x)setTimeout(()=>tixSend(x),50)};
  modal((done?'🧰 ':'✓ Completa · ')+t.title,E('div',{},dl,
-  E('div',{class:'f'},E('span',{},'Materiale usato'+(!(r.mat||[]).length&&(t.matPrev||[]).length?' (dal preventivo: correggi se serve)':'')),rows,E('button',{class:'btn gh sm',onclick:()=>addRow().focus()},'➕ Aggiungi materiale')),
+  E('div',{class:'q'},E('b',{},'Hai usato materiale?'),mqB),matBox,
   E('div',{class:'f'},E('span',{},'Ore di lavoro'+(!r.min&&!done&&cm?' (dal cronometro: correggi se serve)':'')),E('div',{class:'row',style:'margin:0'},hh,'ore',mm,'minuti'),
    t.clk&&Object.keys(t.clk).length?E('div',{class:'mu',style:'font-size:13px;margin-top:4px'},'⏱️ Cronometro: '+clkTxt(t.clk,1)+(Object.keys(t.clk).length>1?' · totale '+fmtMin(cm):'')):null),
   fld('Pagina OneNote (facoltativa)',ln),E('p',{class:'mu',style:'margin:-6px 0 10px;font-size:13px'},'In OneNote: tasto destro sulla pagina → «Copia collegamento alla pagina», poi incolla qui.'),

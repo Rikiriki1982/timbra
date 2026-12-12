@@ -12,7 +12,9 @@ test('completamento con materiale, ore e pagina OneNote',async({page})=>{
   await page.getByRole('button',{name:'📋 Elenco'}).click();
   await page.getByTitle('Segna come fatto').click();
   const md=page.locator('.md');
-  await expect(md).toContainText('Materiale usato');
+  await expect(md).toContainText('Hai usato materiale?');
+  await expect(md.getByPlaceholder('Materiale (es. cavo di rete)')).toBeHidden();   // si vede solo dopo «Sì»
+  await md.getByRole('button',{name:'Sì',exact:true}).click();
   await md.getByPlaceholder('Materiale (es. cavo di rete)').fill('Valvola di sfiato');
   await md.getByPlaceholder('Q.tà').fill('1');
   await md.getByRole('button',{name:'➕ Aggiungi materiale'}).click();
