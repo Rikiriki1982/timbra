@@ -42,8 +42,8 @@ function mergeModal(ts){ts=ts.filter(t=>t.status!=='Fatto').sort((a,b)=>(a.creat
 const mapsUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(String(a||'').trim());
 function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),can=isA()||t.uid===uid,
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
- modal(t.title,E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
-   t.desc?E('p',{style:'white-space:pre-wrap'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
+ modal(E('span',{class:'tttl'},t.title),E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
+   t.desc?E('p',{class:'tdesc'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
    t.interno?E('div',{style:'margin:4px 0'},intLbl()):null,
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
@@ -448,8 +448,8 @@ function clkCard(t){const cs=t.clk||{},me=cs[uid],open=t.status!=='Fatto'&&canRe
  if(!open&&!Object.keys(cs).length)return null;
  const live=[],sp=(c,f)=>{const e=E('b',{style:'font-variant-numeric:tabular-nums'},f(c));if(c?.on)live.push(()=>e.textContent=f(c));return e},
   tot=E('b',{},fmtMin(clkMin(t))),btn=(l,a,k)=>E('button',{class:'btn sm'+(k?' '+k:''),onclick:()=>clkDo(t,a)},l),
-  card=E('div',{class:'card crono',style:'margin:8px 0'},E('b',{},'⏱️ Cronometro lavori'),
-   open?E('div',{class:'row',style:'margin:6px 0 0;align-items:center'},E('span',{style:'font-size:22px'},sp(me,c=>hms(clkMs(c)))),
+  card=E('div',{class:'card clkc',style:'margin:8px 0'},E('span',{class:'mu'},'⏱️ Cronometro'),
+   open?E('div',{class:'row',style:'margin:6px 0 0;align-items:center'},E('span',{},sp(me,c=>hms(clkMs(c)))),
     E('span',{class:'mu'},me?'· '+clkSt(me):''),
     ...(me?.on?[btn('⏸ Pausa','pause','gh'),btn('⏹ Fine lavori','stop','ok')]:me&&!me.end?[btn('▶ Riprendi','start'),btn('⏹ Fine lavori','stop','ok')]:[btn(me?'▶ Riprendi':'▶ Avvio lavori','start')])):null,
    ...(open?oth:Object.keys(cs)).map(k=>E('div',{class:'mu'},nm(k)+': ',sp(cs[k],c=>fmtMin(Math.round(clkMs(c)/60000))),' · '+clkSt(cs[k]))),
