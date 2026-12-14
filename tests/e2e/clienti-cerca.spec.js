@@ -40,7 +40,7 @@ test.describe('cerca dati cliente',()=>{
     const md=page.locator('.md');
     await md.locator('label.f:has-text("Partita IVA") input').fill('00296 180185');
     await md.getByRole('button',{name:'🔎 Cerca dati'}).click();
-    await expect(md).toContainText('tocca quello giusto');
+    await expect(md).toContainText(/tocca quello giusto/i);
     await md.getByRole('button',{name:/Comune di Pavia/}).click();
     await expect(md.locator('label.f:has-text("Codice SDI") input')).toHaveValue('UFABCD');
     await expect(md.locator('label.f:has-text("CAP") input')).toHaveValue('27100');

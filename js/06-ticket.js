@@ -404,7 +404,7 @@ function cliEdit(c,isNew,opt){opt=opt||{};const o=c.nome,F={},inp=(k,lb,ph,ty)=>
    sBtn.disabled=true;sBtn.textContent='Cerco…';sMsg.textContent='Cerco «'+qq+'»…';
    try{const d=await cercaAz(qq),R=d.risultati||[];if(!R.length){sMsg.textContent=d.nota||'Nessun risultato. Prova con la partita IVA.';return}
     if(R.length===1&&R[0].punteggio>=0.8)return apply(R[0]);
-    sMsg.textContent='Ho trovato più risultati: tocca quello giusto.';
+    sMsg.textContent=(d.nota?d.nota+' ':'Ho trovato più risultati: ')+'Tocca quello giusto.';
     R.forEach(r=>sRes.appendChild(E('button',{type:'button',class:'btn gh',style:'text-align:left;white-space:normal;line-height:1.35',onclick:()=>apply(r)},(r.nome||'(nome non disponibile)')+(r.piva?' · P.IVA '+r.piva:'')+(r.indirizzo?' · '+r.indirizzo.replace(/\s*\n\s*/g,', '):''))))}
    catch(e){sMsg.textContent='Ricerca non riuscita: '+(e?.message||e)+'. Puoi scrivere i dati a mano.'}
    finally{sBtn.disabled=false;sBtn.textContent='🔎 Cerca dati'}}},'🔎 Cerca dati'),

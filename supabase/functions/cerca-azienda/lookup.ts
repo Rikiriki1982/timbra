@@ -33,7 +33,7 @@ export function pivaOk(p: string): boolean {
 const cap = (s: string) => s.toLowerCase().replace(/(^|[\s'.(\-/])([a-zà-ú])/g, (_, a, b) => a + b.toUpperCase())
   .replace(/\bS\.?P\.?A\.?(?=\s|$|,)/gi, 'S.p.A.').replace(/\bS\.?R\.?L\.?(?=\s|$|,)/gi, 'S.r.l.')
   .replace(/\bS\.?N\.?C\.?(?=\s|$|,)/gi, 'S.n.c.').replace(/\bS\.?A\.?S\.?(?=\s|$|,)/gi, 'S.a.s.')
-  .replace(/\b[IVXL]{2,}\b/gi, (x) => x.toUpperCase()).replace(/ ([A-Za-z]{2})$/, (_, x) => ' ' + x.toUpperCase())
+  .replace(/\b[IVXL]{2,}\b/gi, (x) => x.toUpperCase()).replace(/ ([A-Za-z]{2})$/, (_, x) => ' ' + x.toUpperCase()).replace(/\(([A-Za-z]{2})\)/g, (_, x) => '(' + x.toUpperCase() + ')')
 
 async function get(url: string, headers: Record<string, string> = {}, ms = 9000): Promise<string> {
   const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'it-IT,it;q=0.9', ...headers }, signal: AbortSignal.timeout(ms) })
@@ -42,12 +42,30 @@ async function get(url: string, headers: Record<string, string> = {}, ms = 9000)
 }
 
 /* ---------- VIES ---------- */
-async function vies(p: string): Promise<{ valid: boolean; name: string; address: string } | null> {
-  try {
-    const j = JSON.parse(await get('https://ec.europa.eu/taxation_customs/vies/rest-api/ms/IT/vat/' + p, { Accept: 'application/json' }, 8000))
-    const ok = (s: unknown) => (s && String(s).trim() && String(s).trim() !== '---' ? String(s).trim() : '')
-    return { valid: !!j.isValid, name: ok(j.name), address: ok(j.address).replace(/\s*\n+\s*/g, ', ') }
-  } catch { return null }
+// Il registro VIES spesso non risponde o è «occupato» (MS_UNAVAILABLE, MS_MAX_CONCURRENT_REQ...): in quel caso
+// riprova con l'altro indirizzo del servizio e poi una seconda volta, e dice «non risponde» invece di «non trovata».
+type Vies = { valid: boolean; name: string; address: string; down?: boolean }
+const VIES_BUSY = /UNAVAILABLE|MAX_CONCURRENT|TIMEOUT|SERVICE|INVALID_REQUESTER/i
+async function viesOnce(p: string, post: boolean): Promise<Vies> {
+  const base = 'https://ec.europa.eu/taxation_customs/vies/rest-api/'
+  const r = post
+    ? await fetch(base + 'check-vat-number', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ countryCode: 'IT', vatNumber: p }), signal: AbortSignal.timeout(8000) })
+    : await fetch(base + 'ms/IT/vat/' + p, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) })
+  const t = await r.text()
+  let j: Row = {}
+  try { j = JSON.parse(t) } catch { return { valid: false, name: '', address: '', down: true } }
+  const err = String(j.userError || j.errorWrappers?.[0]?.error || (j.actionSucceed === false ? 'ERROR' : ''))
+  if (!r.ok || (j.isValid !== true && err && err !== 'INVALID' && (VIES_BUSY.test(err) || err === 'ERROR'))) return { valid: false, name: '', address: '', down: true }
+  const ok = (s: unknown) => (s && String(s).trim() && String(s).trim() !== '---' ? String(s).trim() : '')
+  return { valid: j.isValid === true || j.valid === true, name: ok(j.name), address: ok(j.address).replace(/\s*\n+\s*/g, ', ') }
+}
+async function vies(p: string): Promise<Vies | null> {
+  let last: Vies | null = null
+  for (const [post, wait] of [[false, 0], [true, 0], [false, 1500]] as [boolean, number][]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait))
+    try { last = await viesOnce(p, post); if (!last.down) return last } catch { last = { valid: false, name: '', address: '', down: true } }
+  }
+  return last
 }
 
 /* ---------- IPA: enti pubblici ---------- */
@@ -161,12 +179,36 @@ async function fromWeb(q: string): Promise<Result[]> {
   return out
 }
 
+/* partita IVA cercata sul web quando VIES non risponde: nome dal titolo della pagina che la cita */
+async function pivaWeb(p: string): Promise<Result[]> {
+  const all = await webSearch(`"${p}" partita iva`)
+  let hits = all.filter((h) => (h.title + ' ' + h.snippet).includes(p))
+  if (!hits.length) {   // il numero non è nel riassunto: guarda dentro le prime pagine
+    const pages = await Promise.all(all.slice(0, 4).map(async (h) => { try { return { h, t: strip(await get(h.url, {}, 7000)) } } catch { return { h, t: '' } } }))
+    hits = pages.filter((x) => x.t.includes(p)).map((x) => { const i = x.t.indexOf(p); return { ...x.h, snippet: x.t.slice(Math.max(0, i - 300), i + 300) } })
+  }
+  return hits.slice(0, 3).map((h, i) => {
+    const nome = h.title.split(/\s[-|–·:]\s|\s*\|\s*/)[0].replace(/\b(p\.?\s?iva|partita iva|verifica)\b.*$/i, '').trim()
+    const ctx = h.snippet.replace(/\s+/g, ' ')
+    const m = ctx.match(/((?:via|viale|piazza|piazzale|corso|strada|località|loc\.|vicolo|largo|contrada)\s[^,;]{2,60},?\s*\d{5}\s+[A-Za-zÀ-ú' ]{2,40}(?:\s*\(?[A-Z]{2}\)?)?)/i)
+    return { nome: cap(nome), piva: p, indirizzo: m ? cap(m[1]) : '', pec: '', sdi: '', fonte: 'Ricerca web (' + new URL(h.url).hostname.replace(/^www\./, '') + ')', punteggio: 0.5 - i * 0.05, verificata: false }
+  }).filter((r) => r.nome.length > 2)
+}
+
 export async function lookup(rawQ: string): Promise<{ risultati: Result[]; nota: string }> {
   const q = rawQ.trim().replace(/\s+/g, ' ').slice(0, 120)
   const digits = q.replace(/[\s.]/g, '').replace(/^IT/i, '')
   if (/^\d{11}$/.test(digits)) {
+    if (!pivaOk(digits)) return { risultati: [], nota: 'Questa partita IVA non è corretta (l\'ultima cifra di controllo non torna): controlla il numero.' }
     const v = await vies(digits)
-    if (!v || !v.valid) return { risultati: [], nota: 'Partita IVA non trovata nel registro VIES: controlla il numero.' }
+    if (!v || v.down || !v.valid) {
+      // VIES non risponde, oppure la ditta non è iscritta al VIES (molte piccole ditte italiane non lo sono):
+      // se c'è la ricerca web, cerca la partita IVA sul web (dati da controllare)
+      let web: Result[] = []
+      if (searchConfigured()) { try { web = await pivaWeb(digits) } catch { /* resta vuoto */ } }
+      const perche = !v || v.down ? 'Il registro europeo VIES in questo momento non risponde' : 'Questa partita IVA non è nel registro europeo VIES (molte piccole ditte non sono iscritte)'
+      return { risultati: web, nota: web.length ? perche + ': dati presi dal web, controllali.' : perche + (searchConfigured() ? ' e sul web non ho trovato la ditta.' : '.') + ' Scrivi il nome della ditta e cerca per nome, o inserisci i dati a mano.' }
+    }
     return { risultati: [{ nome: cap(v.name), piva: digits, indirizzo: cap(v.address), pec: '', sdi: '', fonte: 'VIES (registro europeo)', punteggio: 1, verificata: true }], nota: '' }
   }
   let res: Result[] = [], nota = '', errs: string[] = []
