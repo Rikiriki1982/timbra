@@ -348,7 +348,9 @@ begin
         -- e, per i lavori su più giorni, il primo giorno (dal) quando lo sposta o lo estende ('' = un giorno solo)
         || case when new.data->>'dal' ~ '^(\d{4}-\d{2}-\d{2})?$' then jsonb_build_object('dal', new.data->'dal') else '{}'::jsonb end
         -- e può aggiungere o togliere le foto del lavoro (salvate su Google Drive: qui c'è solo l'elenco)
-        || case when jsonb_typeof(new.data->'foto') = 'array' then jsonb_build_object('foto', new.data->'foto') else '{}'::jsonb end;
+        || case when jsonb_typeof(new.data->'foto') = 'array' then jsonb_build_object('foto', new.data->'foto') else '{}'::jsonb end
+        -- e può spuntare le parti di un ticket unito (chk: una spunta per ogni ticket unito)
+        || case when jsonb_typeof(new.data->'chk') = 'array' then jsonb_build_object('chk', new.data->'chk') else '{}'::jsonb end;
     end if;
     return new;
   end if;
