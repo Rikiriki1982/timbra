@@ -143,7 +143,7 @@ const FL={numero:"Numero",data:"Data",validita:"Validità (giorni)",rev:"Revisio
   nome:"Nome",piva:"P.IVA",cf:"Cod. fiscale",legale:"Sede legale",esecutiva:"Sede esecutiva",ref:"Referente",tel:"Telefono",email:"Email",sdi:"SDI",pec:"PEC",
   prezzo:"Prezzo",qta:"Quantità",titolo:"Titolo",descr:"Descrizione",codice:"Codice",um:"Unità",pers:"Persone",omaggio:"Omaggio",costo:"Costo",img:"Foto",link:"Link",cat:"Categoria",
   una:"Una tantum",can:"Canone",label:"Voce",dett:"Dettaglio",ticket:"Ticket",logo:"Logo",next:"Prossimo numero",pref:"Prefisso",sede:"Sede",web:"Sito",iban:"IBAN",ragione:"Ragione sociale",
-  _listino:"Voce del listino",_clienti:"Cliente",layout:"Modello",show:"Mostra",showImg:"Foto nel PDF",showListino:"Prezzi di listino",dataTab:"Data in tabella",totIva:"Totale IVA"};
+  _listino:"Voce del listino",_clienti:"Cliente",layout:"Modello",show:"Mostra",showImg:"Foto nel PDF",showListino:"Prezzi di listino",dataTab:"Data in tabella",voipVis:"Listino VoIP visibile",totIva:"Totale IVA"};
 const LOG_SKIP=new Set(["statoStoria","salvato","aggiornato","inviato","listinoFornVer","id"]);
 const fv=(k,v)=>{if(v==null||v==="")return"(vuoto)";if(k==="stato")return STATI[v]||v;if(/^\d{4}-\d\d-\d\d$/.test(v))return fmtDate(v);if(typeof v==="boolean")return v?"sì":"no";
   if(typeof v==="object")return k==="ticket"?"creato":"…";const s=String(v).replace(/\s+/g," ");return s.length>70?s.slice(0,69)+"…":s};

@@ -27,7 +27,7 @@ function showClient(){CF.forEach(k=>$("#c_"+k).value=q.cliente[k]??"");$("#c_sdi
 function fillForm(){
   QF.forEach(k=>$("#q_"+k).value=q[k]??"");
   showClient();
-  $("#q_showImg").checked=!!q.showImg;$("#q_showListino").checked=!!q.showListino;$("#q_dataTab").checked=!!q.dataTab;
+  $("#q_showImg").checked=!!q.showImg;$("#q_showListino").checked=!!q.showListino;$("#q_dataTab").checked=!!q.dataTab;$("#q_voipVis").checked=q.voipVis!==false;
   applyTipo();renderRows();renderConnRows();renderSheet();fillStato();
 }
 QF.forEach(k=>$("#q_"+k).addEventListener("input",e=>{q[k]=e.target.value;changed()}));
@@ -35,6 +35,8 @@ CF.forEach(k=>$("#c_"+k).addEventListener("input",e=>{q.cliente[k]=e.target.valu
 $("#c_sdiVis").addEventListener("change",e=>{q.cliente.sdiVis=e.target.checked;changed()});
 $("#q_showImg").addEventListener("change",e=>{q.showImg=e.target.checked;changed()});
 $("#q_dataTab").addEventListener("change",e=>{q.dataTab=e.target.checked;changed()});
+// spunta «Mostra il listino VoIP»: se tolta la tabella VoIP sparisce da anteprima, PDF e stampa (le tariffe restano salvate)
+$("#q_voipVis").addEventListener("change",e=>{q.voipVis=e.target.checked;changed()});
 $("#q_showListino").addEventListener("change",e=>{q.showListino=e.target.checked;changed()});
 
 let saveT;
