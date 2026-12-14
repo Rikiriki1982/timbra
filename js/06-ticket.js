@@ -388,7 +388,7 @@ const cercaAz=q=>{if(!window.ptpCerca)throw new Error('ricerca non disponibile')
 const cliSplit=x=>{let s=String(x||'').replace(/\s*\n\s*/g,', ').replace(/\s+/g,' ').replace(/(,\s*)+/g,', ').replace(/^[,\s]+|[,\s]+$/g,''),cap='',prov='';
  const m=s.match(/\b(\d{5})\b/);if(m)cap=m[1];const p=s.match(/\(([A-Za-z]{2})\)$/)||(cap&&s.match(new RegExp(cap+'\\s+\\S.*?\\s+([A-Za-z]{2})$')));
  if(p){prov=p[1].toUpperCase();s=s.replace(/\s*\(?[A-Za-z]{2}\)?$/,'')}return{legale:s,cap,prov}};
-function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',{type:ty||'text',value:c[k]||'',placeholder:ph||''}),E('label',{class:'f'},E('span',{},lb),F[k]));
+function cliEdit(c,isNew,opt){opt=opt||{};const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',{type:ty||'text',value:c[k]||'',placeholder:ph||''}),E('label',{class:'f'},E('span',{},lb),F[k]));
  const tp=E('select',{},opts([['','— scegli —'],...CTIPI.map(x=>[x[0],x[1]])],ctN(c.tipo)?c.tipo:(!isNew&&c.piva?'azienda':''))),nl=E('span',{}),
   rsL=(S.cli?.l||[]).filter(x=>x.tipo==='reseller'&&cliKey(x.nome)!==cliKey(o)).map(x=>x.nome),
   rs=E('select',{},opts([['','Nessun reseller (cliente diretto)'],...[...new Set([...rsL,...(c.rsl&&!rsL.some(n=>cliKey(n)===cliKey(c.rsl))?[c.rsl]:[])])].map(n=>[n,'🤝 '+n])],c.rsl||'')),rsF=fld('Appartiene a',rs);
@@ -411,15 +411,16 @@ function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',
   srch=E('div',{class:'f'},sBtn,sMsg,sRes);
  sMsg.textContent='Scrivi il nome della ditta o la partita IVA e tocca «Cerca dati»: indirizzo, CAP e provincia si compilano da soli.';
  const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'');srch.style.display=pv?'none':'';rsF.style.display=tp.value==='reseller'?'none':''};tp.addEventListener('change',upd);upd();
+ if(opt.auto&&window.ptpCerca&&F.nome.value.trim().length>=3)queueMicrotask(()=>sBtn.click());
  modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),rsF,rows.nome,srch,...Object.values(rows).filter(x=>x!==rows.nome)),
   [!isNew?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew?E('button',{class:'btn gh er',onclick:()=>cliDel(c)},'Elimina'):null,cancel(),
    E('button',{class:'btn',onclick:async ev=>{const v={};for(const k in F)v[k]=F[k].value.replace(/\s+/g,' ').trim();v.prov=v.prov.toUpperCase();
-    if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value)return toast('Scegli se è privato, azienda o reseller');
+    if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value&&!opt.done)return toast('Scegli se è privato, azienda o reseller');
     if(isInt(v.nome))return toast('È la tua ditta: per i lavori interni usa la spunta «🏠 Lavoro interno» nel ticket');
     if(v.piva&&tp.value!=='privato'&&v.piva.replace(/\D/g,'').length!==11&&!confirm('La partita IVA italiana ha 11 cifre. Salvo lo stesso?'))return;
     if(tp.value==='privato'){v.piva='';v.ref='';v.sdi=''}
     v.rsl=tp.value==='reseller'?'':rs.value;
-    ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v}))toast(v.rsl&&cliKey(v.rsl)!==cliKey(c.rsl)?'Cliente salvato sotto '+v.rsl+' ✅':c.rsl&&!v.rsl&&!isNew?'Cliente spostato tra i clienti diretti ✅':'Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
+    ev.currentTarget.disabled=true;if(await cliPut(isNew?'':o,{tipo:tp.value,...v})&&(!opt.done||(opt.done(v.nome),1)))toast(v.rsl&&cliKey(v.rsl)!==cliKey(c.rsl)?'Cliente salvato sotto '+v.rsl+' ✅':c.rsl&&!v.rsl&&!isNew?'Cliente spostato tra i clienti diretti ✅':'Cliente salvato ✅');else ev.currentTarget.disabled=false}},'Salva')])}
 /* toglie il cliente dall'elenco. Ticket e preventivi già fatti non si toccano: il nome resta scritto lì e lo storico si legge ancora */
 function cliDel(c){const o=c.nome,nt=c.nt||0;
  ask('Togliere «'+o+'» dall\'elenco clienti?'+(c.tipo==='reseller'?' I suoi clienti finali diventano clienti diretti.':'')+(nt?' I suoi '+(nt===1?'1 ticket resta':nt+' ticket restano')+' com\'erano, col nome scritto, e anche i preventivi. Se gli fai un ticket nuovo, il cliente ricompare.':' I suoi preventivi restano.'),async()=>{

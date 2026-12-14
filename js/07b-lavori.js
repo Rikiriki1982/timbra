@@ -34,6 +34,8 @@ async function cliNew(nome,tipo,rsl){nome=cleanN(nome);if(!nome)return null;
  CL=(CL||[]).filter(c=>cliKey(c.nome)!==cliKey(nome)).concat({nome,tipo:tipo||'',rsl:rsl||'',email:''}).sort(byNome);S.cli=null;
  toast('«'+nome+'» aggiunto'+(rsl?' sotto '+rsl:'')+' ✅');return nome}
 
+/* Home: Proprietario e Admin creano il cliente nuovo dalla scheda completa, che cerca subito i dati (P.IVA, indirizzo) dal nome; i dipendenti come prima */
+const cliNewF=(nome,tipo,rsl)=>isA()&&window.ptpCerca&&!isInt(cleanN(nome))?new Promise(ok=>cliEdit({nome:cleanN(nome),tipo:tipo||'',rsl:rsl||''},true,{auto:true,done:n=>{CL=null;ok(n)}})):cliNew(nome,tipo,rsl);
 /* tendina cercabile (sopra a tutto, anche sopra al modulo del ticket), con «+ Crea» per il nome nuovo */
 function pickOne(title,items,cb,o){o=o||{};const q=E('input',{type:'search',placeholder:'🔎 Cerca'+(o.create?' o scrivi un nome nuovo':''),autocomplete:'off'}),box=E('div',{class:'pkl'});
  const ov=E('div',{class:'ov',id:'ovp',onclick:e=>{if(e.target===ov)ov.remove()}},E('div',{class:'md'},E('h3',{},title),q,box,E('div',{class:'row end',style:'margin-top:10px'},E('button',{class:'btn gh',onclick:()=>ov.remove()},'Chiudi'))));
@@ -176,7 +178,7 @@ function hsCard(c,st,draw){const t=cTyp(c),L=t==='r'?[]:tixFor(c.nome,t==='f'?cR
   t==='r'?['Clienti finali',String(clFin(c.nome).length)]:null,['Ticket aperti',t==='r'?String(rslCnt(c.nome)):L.length?L.map(x=>x.title).join(' · '):'Nessuno'],
   ['Indirizzo',c.addr||''],['Telefono',c.tel||''],['Email',c.email||'']],['✓ Scegli',()=>{hsPick(c,st);draw()}])}
 /* cliente nuovo con un reseller: il reseller si sceglie solo tra quelli che ci sono (i reseller nuovi si aggiungono dalla pagina Clienti) */
-function hsRslPick(n,st,draw){pickOne('Di quale reseller è «'+n+'»?',clRsl().map(c=>({nome:c.nome,n:rslCnt(c.nome)})),async r=>{const v=await cliNew(n,'',r);if(v){st.q='';st.rsl=r;st.who=v;st.tx=[];draw()}})}
+function hsRslPick(n,st,draw){pickOne('Di quale reseller è «'+n+'»?',clRsl().map(c=>({nome:c.nome,n:rslCnt(c.nome)})),async r=>{const v=await cliNewF(n,'',r);if(v){st.q='';st.rsl=r;st.who=v;st.tx=[];draw()}})}
 function vPick(){const st=S.hs||(S.hs=hsNew()),el=E('div',{class:'card hsec',id:'hsec'}),foc=document.activeElement?.id==='hq'?document.activeElement.selectionStart:null;
  const draw=()=>{if(S.hs!==st)return render();el.replaceChildren(...hsBody(st,draw).filter(Boolean));if(foc!=null&&st.who==null){const i=el.querySelector('#hq');if(i)queueMicrotask(()=>{i.focus();try{i.setSelectionRange(foc,foc)}catch(e){}})}};
  draw();const c0=CL;clLoad().then(l=>{if(l!==c0&&el.isConnected)draw()});return el}
@@ -200,8 +202,8 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
    [['r','Reseller'],['d','Clienti diretti'],['f',st.rsl?'Suoi clienti finali':'Clienti finali (sotto un reseller)']].forEach(([t,l])=>{const X=M.filter(c=>cTyp(c)===t);if(X.length)r.push(E('div',{class:'hgrp'},l+' · '+X.length),E('div',{class:'hres'},...X.slice(0,30).map(it)))});
    if(q&&!M.length)r.push(E('p',{class:'hint2'},'Nessun nome trovato con «'+q+'».'));
    if(q&&!base.some(c=>cliKey(c.nome)===cliKey(q))){const nw=(lab,sub,fn)=>E('button',{type:'button',class:'hit new',onclick:fn},E('span',{class:'hic'},'➕'),E('span',{class:'t'},E('b',{},lab),E('small',{},sub)));
-    r.push(E('div',{class:'hgrp'},'Non c\'è?'),E('div',{class:'hres'},...(st.rsl?[nw('Crea «'+q+'»','Va da solo sotto '+st.rsl,async()=>{const v=await cliNew(q,'',st.rsl);if(v){st.q='';st.who=v;st.tx=[];draw()}})]:
-     [nw('Crea «'+q+'»','Cliente senza reseller',async()=>{const v=await cliNew(q,'','');if(v){st.q='';st.rsl='';st.who=v;st.tx=[];draw()}}),
+    r.push(E('div',{class:'hgrp'},'Non c\'è?'),E('div',{class:'hres'},...(st.rsl?[nw('Crea «'+q+'»','Va da solo sotto '+st.rsl,async()=>{const v=await cliNewF(q,'',st.rsl);if(v){st.q='';st.who=v;st.tx=[];draw()}})]:
+     [nw('Crea «'+q+'»','Cliente senza reseller',async()=>{const v=await cliNewF(q,'','');if(v){st.q='';st.rsl='';st.who=v;st.tx=[];draw()}}),
       ...(clRsl().length?[nw('Crea «'+q+'» con un reseller','Poi scegli il reseller tra quelli che ci sono',()=>hsRslPick(q,st,draw))]:[])])))}}
   res.replaceChildren(...r)};
  qi.addEventListener('input',()=>{st.q=qi.value;list()});list();
