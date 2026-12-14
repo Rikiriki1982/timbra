@@ -57,3 +57,26 @@ test.describe('Unisci ticket in giorni diversi',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+
+// ticket già unito prima (spunte senza giorno) + ticket di un altro giorno: la domanda deve comparire lo stesso
+test.describe('Unisci un ticket già unito',()=>{
+  const U={coll:'tix',id:'u1',data:{uid:ADMIN.id,title:'A + B',desc:'',status:'Fare',prio:'normale',due:'2026-11-18',time:'10:00',assignees:[ADMIN.id],created:1,cliente:{nome:'Farmacia Centrale',email:''},
+    chk:[{id:'c1',t:'A',d:''},{id:'c2',t:'B',d:''}],merged:['x']}};
+  test.use({db:seed({docs:[company,entrato,U,T('t2','Wifi','2026-11-20','14:00',2)]})});
+  test('le spunte senza giorno prendono quello del ticket',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await page.clock.install({time:new Date('2026-11-17T09:00:00+01:00')});await page.goto('/');
+    await page.clock.fastForward(2000);await page.locator('.md').getByRole('button',{name:'Più tardi'}).click();
+    await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
+    await page.getByRole('button',{name:'📋 Elenco'}).click();
+    const v=page.locator('#v'),md=page.locator('.md');await v.getByRole('button',{name:'☑ Seleziona'}).click();
+    for(const n of ['A + B','Wifi'])await v.locator('.tr',{hasText:n}).click();
+    await page.locator('.selbar').getByRole('button',{name:'🔗 Unisci'}).click();
+    await expect(md).toContainText('I ticket sono in giorni diversi');
+    await expect(md).toContainText('📅 mer 18/11 10:00 · A');
+    await md.getByRole('button',{name:'🔗 Unisci'}).click();
+    await expect.poll(async()=>(await doc(page,'u1')).dal).toBe('2026-11-18');
+    expect((await doc(page,'u1')).chk.map(x=>x.due)).toEqual(['2026-11-18','2026-11-18','2026-11-20']);
+    expect(page.errors).toEqual([]);
+  });
+});

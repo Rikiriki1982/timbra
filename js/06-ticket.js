@@ -57,7 +57,9 @@ function mergeModal(ts){ts=ts.filter(t=>t.status!=='Fatto').sort((a,b)=>(a.creat
 /* spunte del ticket unito (campo chk): ogni ticket unito diventa una parte da spuntare {id,t,d,done,by,at,nt,inv,cli}.
    Quando si spunta una parte l'app chiede se mandare subito il rapporto PDF di quella parte o aspettare la fine del ticket */
 const chkId=()=>Math.random().toString(36).slice(2,9),
- chkOf=ts=>ts.flatMap(t=>(t.chk||[]).length?t.chk:[{id:chkId(),t:t.title,d:t.desc||'',...(t.due?{due:t.due}:{}),...(tMulti(t)?{dal:t.dal}:{}),...(t.time?{time:t.time}:{})}]),
+ // giorno del ticket: le spunte che non hanno un giorno loro (unite «tutto in un giorno» o con la versione vecchia) prendono quello del ticket
+ tDay=t=>({...(t.due?{due:t.due}:{}),...(tMulti(t)?{dal:t.dal}:{}),...(t.time?{time:t.time}:{})}),
+ chkOf=ts=>ts.flatMap(t=>(t.chk||[]).length?t.chk.map(x=>x.due?x:{...x,...tDay(t)}):[{id:chkId(),t:t.title,d:t.desc||'',...tDay(t)}]),
  chkDt=x=>(x.dal&&x.dal<x.due?fmtD(x.dal)+' → '+fmtD(x.due):fmtD(x.due))+(x.time?' '+x.time:''),
  chkN=t=>{const l=t.chk||[];return l.length?l.filter(x=>x.done).length+'/'+l.length:''};
 function chkBox(t,back){const l=t.chk||[];if(!l.length)return null;const can=t.status!=='Fatto'&&canRep(t);
