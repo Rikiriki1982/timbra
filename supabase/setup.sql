@@ -345,6 +345,8 @@ begin
         || case when new.data->>'clk_do' in ('start','pause','stop') then jsonb_build_object('clk_do', new.data->'clk_do') else '{}'::jsonb end
         -- e se il ticket è scaduto può ripianificarlo: solo la data di scadenza (resta nello storico)
         || case when new.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' then jsonb_build_object('due', new.data->'due') else '{}'::jsonb end
+        -- e, per i lavori su più giorni, il primo giorno (dal) quando lo sposta o lo estende ('' = un giorno solo)
+        || case when new.data->>'dal' ~ '^(\d{4}-\d{2}-\d{2})?$' then jsonb_build_object('dal', new.data->'dal') else '{}'::jsonb end
         -- e può aggiungere o togliere le foto del lavoro (salvate su Google Drive: qui c'è solo l'elenco)
         || case when jsonb_typeof(new.data->'foto') = 'array' then jsonb_build_object('foto', new.data->'foto') else '{}'::jsonb end;
     end if;
@@ -666,7 +668,7 @@ create or replace function public.push_due(p_now timestamptz default now())
 returns table(user_id uuid, title text, body text, tag text)
 language plpgsql security definer set search_path = public as $$
 declare cfg jsonb; tz text; l timestamp; d date; m int; tin int; tout int; dow int; fest boolean;
-        r record; t record; day jsonb; sc jsonb; cov boolean; n int; due timestamptz; rem int; who uuid; hp jsonb; o2 text; t2 int;
+        r record; t record; day jsonb; sc jsonb; cov boolean; n int; due timestamptz; rem int; who uuid; hp jsonb; o2 text; t2 int; sd text;
 begin
   select data into cfg from docs where coll = 'settings' and id = 'company';
   select coalesce(data->>'out2', '') into o2 from docs where coll = 'settings' and id = 'rules';
@@ -725,19 +727,21 @@ begin
     end loop;
   end if;
 
-  -- promemoria dei ticket con data, ora e "promemoria" impostati (invariato, anche nei festivi)
+  -- promemoria dei ticket con data, ora e "promemoria" impostati (anche nei festivi);
+  -- per i lavori su più giorni il promemoria è per il primo giorno (dal), la scadenza resta l'ultimo (due)
   for t in select x.id, x.data from docs x where x.coll = 'tix' and coalesce(x.data->>'status', 'Fare') <> 'Fatto'
              and x.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' and x.data->>'time' ~ '^\d{1,2}:\d{2}$' and x.data->>'rem' ~ '^\d+$' loop
     rem := (t.data->>'rem')::int;
     if rem <= 0 then continue; end if;
-    due := ((t.data->>'due') || ' ' || (t.data->>'time'))::timestamp at time zone tz;
+    sd := case when t.data->>'dal' ~ '^\d{4}-\d{2}-\d{2}$' and t.data->>'dal' < t.data->>'due' then t.data->>'dal' else t.data->>'due' end;
+    due := (sd || ' ' || (t.data->>'time'))::timestamp at time zone tz;
     if p_now >= due - rem * interval '1 minute' and p_now < due + interval '30 minutes' then
-      insert into push_log(key) values ('tix:' || t.id || ':' || (t.data->>'due') || ':' || rem) on conflict do nothing;
+      insert into push_log(key) values ('tix:' || t.id || ':' || sd || ':' || rem) on conflict do nothing;
       get diagnostics n = row_count;
       if n = 1 then
         for who in select distinct v::uuid from (select t.data->>'uid' as v union select jsonb_array_elements_text(case when jsonb_typeof(t.data->'assignees') = 'array' then t.data->'assignees' else '[]'::jsonb end)) z
                     where v ~ '^[0-9a-f-]{36}$' loop
-          user_id := who; title := 'Ticket in scadenza'; body := coalesce(t.data->>'title', '') || ' · ' || (t.data->>'due') || ' ' || (t.data->>'time'); tag := 'tix' || t.id; return next;
+          user_id := who; title := 'Ticket in scadenza'; body := coalesce(t.data->>'title', '') || ' · ' || sd || ' ' || (t.data->>'time'); tag := 'tix' || t.id; return next;
         end loop;
       end if;
     end if;

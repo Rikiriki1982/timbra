@@ -264,6 +264,22 @@ do $$ declare d jsonb := (select data from public.docs where id = 't13'); begin
   assert (select count(*) from public.push_due(timestamptz '2026-12-04 18:00 Europe/Rome') where tag = 'latet13') = 0, 'scaduto da più di un giorno: niente notifica (ci pensa l''app)';
 end $$;
 
+-- ticket su più giorni (dal = primo giorno, due = ultimo): l'assegnato può estenderlo o spostarlo (anche dal);
+-- il promemoria arriva il primo giorno, la notifica «scaduto» dopo l'ultimo
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+update public.docs set data = data || '{"dal":"2026-12-02","due":"2026-12-04","title":"cambiato"}' where id = 't13';
+reset role;
+do $$ declare d jsonb := (select data from public.docs where id = 't13'); begin
+  assert d->>'dal' = '2026-12-02' and d->>'due' = '2026-12-04' and d->>'title' = 'Allarme', 'l''assegnato può estendere il ticket su più giorni (dal e due)';
+end $$;
+insert into public.docs (coll, id, data) values ('tix', 't14', '{"uid":"00000000-0000-4000-8000-000000000001","title":"Cablaggio","status":"Fare","dal":"2026-12-09","due":"2026-12-11","time":"08:00","dur":480,"rem":60}');
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-12-09 07:00 Europe/Rome') where tag = 'tixt14') = 1, 'promemoria del lavoro su più giorni: il primo giorno';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-09 18:00 Europe/Rome') where tag = 'latet14') = 0, 'non scade il primo giorno';
+  assert (select count(*) from public.push_due(timestamptz '2026-12-11 18:00 Europe/Rome') where tag = 'latet14') = 1, 'scade dopo l''ultimo giorno';
+end $$;
+
 -- risorse usate (riquadro «📊 Risorse»): solo Proprietario e Admin, conta lo spazio dei vocali
 insert into storage.objects (bucket_id, name, metadata) values ('ticket-audio', 'a.webm', '{"size":1000}'), ('ticket-audio', 'b.webm', '{"size":500}');
 do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
