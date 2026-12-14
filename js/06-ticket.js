@@ -383,6 +383,11 @@ function vCli(){if(!S.cli){S.cli={l:null};cliAll().then(l=>{if(S.cli){S.cli.l=l;
 /* tocco su un cliente: scheda con i dati e «Apri» (la modifica completa) */
 function cliPv(c,fin,kids){pvSheet((c.tipo==='reseller'?'🤝 ':'')+c.nome,c.tipo==='reseller'?'Reseller':fin(c)?'Cliente finale di '+c.rsl:cliTodo(c)?'⚠️ Da completare':ctN(c.tipo),[
   c.tipo==='reseller'?['Clienti finali',String(kids(c).length)]:null,['Ticket',c.nt?String(c.nt):'Nessuno'],['Indirizzo',cliAddr(c)],['Telefono',c.tel||''],['Email',c.email||''],['P. IVA',c.piva||''],['Referente',c.ref||'']],['Apri',()=>cliEdit(c)])}
+/* ricerca dati cliente (stessa funzione cerca-azienda dei preventivi): dal nome o dalla partita IVA */
+const cercaAz=q=>{if(!window.ptpCerca)throw new Error('ricerca non disponibile');return window.ptpCerca(q)};
+const cliSplit=x=>{let s=String(x||'').replace(/\s*\n\s*/g,', ').replace(/\s+/g,' ').replace(/(,\s*)+/g,', ').replace(/^[,\s]+|[,\s]+$/g,''),cap='',prov='';
+ const m=s.match(/\b(\d{5})\b/);if(m)cap=m[1];const p=s.match(/\(([A-Za-z]{2})\)$/)||(cap&&s.match(new RegExp(cap+'\\s+\\S.*?\\s+([A-Za-z]{2})$')));
+ if(p){prov=p[1].toUpperCase();s=s.replace(/\s*\(?[A-Za-z]{2}\)?$/,'')}return{legale:s,cap,prov}};
 function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',{type:ty||'text',value:c[k]||'',placeholder:ph||''}),E('label',{class:'f'},E('span',{},lb),F[k]));
  const tp=E('select',{},opts([['','— scegli —'],...CTIPI.map(x=>[x[0],x[1]])],ctN(c.tipo)?c.tipo:(!isNew&&c.piva?'azienda':''))),nl=E('span',{}),
   rsL=(S.cli?.l||[]).filter(x=>x.tipo==='reseller'&&cliKey(x.nome)!==cliKey(o)).map(x=>x.nome),
@@ -390,8 +395,23 @@ function cliEdit(c,isNew){const o=c.nome,F={},inp=(k,lb,ph,ty)=>(F[k]=E('input',
  const rows={nome:inp('nome','',''),piva:inp('piva','Partita IVA','11 cifre'),cf:inp('cf','Codice fiscale',''),legale:inp('legale','Indirizzo (via, numero, città)','Es. Via Roma 1, Pavia'),cap:inp('cap','CAP',''),prov:inp('prov','Provincia','Es. PV'),
   esecutiva:inp('esecutiva','Indirizzo per gli interventi (se diverso)','Es. Via Po 5, Voghera'),ref:inp('ref','Referente',''),tel:inp('tel','Telefono','','tel'),email:inp('email','Email','','email'),sdi:inp('sdi','Codice SDI o PEC','')};
  rows.nome.firstChild.replaceWith(nl);
- const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'');rsF.style.display=tp.value==='reseller'?'none':''};tp.addEventListener('change',upd);upd();
- modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),rsF,...Object.values(rows)),
+ const sMsg=E('p',{class:'mu',style:'margin:4px 0'}),sRes=E('div',{style:'display:flex;flex-direction:column;gap:6px'}),
+  put=(k,v)=>{if(v){F[k].value=v;F[k].dispatchEvent(new Event('input'))}},
+  apply=r=>{const a=cliSplit(r.indirizzo);put('nome',r.nome);put('piva',r.piva);put('legale',a.legale);put('cap',a.cap);put('prov',a.prov);put('sdi',r.sdi);if(r.pec&&!F.email.value)put('email',r.pec);
+   if(!tp.value){tp.value='azienda';upd()}sRes.textContent='';sMsg.textContent='✅ Dati trovati'+(r.fonte?' ('+r.fonte.replace(/ *\(.*$/,'')+')':'')+'. Controlla che siano giusti e aggiungi telefono e referente se servono.'},
+  sBtn=E('button',{type:'button',class:'btn gh',onclick:async()=>{const pi=F.piva.value.replace(/\D/g,''),nm=F.nome.value.trim(),qq=pi.length===11?pi:nm;sRes.textContent='';
+   if(qq.length<3){sMsg.textContent='Scrivi il nome della ditta (almeno 3 lettere) o la partita IVA, poi tocca «Cerca dati».';return}
+   sBtn.disabled=true;sBtn.textContent='Cerco…';sMsg.textContent='Cerco «'+qq+'»…';
+   try{const d=await cercaAz(qq),R=d.risultati||[];if(!R.length){sMsg.textContent=d.nota||'Nessun risultato. Prova con la partita IVA.';return}
+    if(R.length===1&&R[0].punteggio>=0.8)return apply(R[0]);
+    sMsg.textContent='Ho trovato più risultati: tocca quello giusto.';
+    R.forEach(r=>sRes.appendChild(E('button',{type:'button',class:'btn gh',style:'text-align:left;white-space:normal;line-height:1.35',onclick:()=>apply(r)},(r.nome||'(nome non disponibile)')+(r.piva?' · P.IVA '+r.piva:'')+(r.indirizzo?' · '+r.indirizzo.replace(/\s*\n\s*/g,', '):''))))}
+   catch(e){sMsg.textContent='Ricerca non riuscita: '+(e?.message||e)+'. Puoi scrivere i dati a mano.'}
+   finally{sBtn.disabled=false;sBtn.textContent='🔎 Cerca dati'}}},'🔎 Cerca dati'),
+  srch=E('div',{class:'f'},sBtn,sMsg,sRes);
+ sMsg.textContent='Scrivi il nome della ditta o la partita IVA e tocca «Cerca dati»: indirizzo, CAP e provincia si compilano da soli.';
+ const upd=()=>{const pv=tp.value==='privato';nl.textContent=pv?'Nome e cognome':'Ragione sociale';['piva','ref','sdi'].forEach(k=>rows[k].style.display=pv?'none':'');srch.style.display=pv?'none':'';rsF.style.display=tp.value==='reseller'?'none':''};tp.addEventListener('change',upd);upd();
+ modal(isNew?'+ Nuovo cliente':'👥 '+o,E('div',{},c.nuovo?E('p',{class:'mu'},'⚠️ Cliente scritto in un ticket: scegli il tipo e completa i dati, poi Salva.'):null,fld('Tipo di cliente',tp),rsF,rows.nome,srch,...Object.values(rows).filter(x=>x!==rows.nome)),
   [!isNew?E('button',{class:'btn gh',onclick:()=>cliHist(o)},'📂 Storico'):null,!isNew?E('button',{class:'btn gh er',onclick:()=>cliDel(c)},'Elimina'):null,cancel(),
    E('button',{class:'btn',onclick:async ev=>{const v={};for(const k in F)v[k]=F[k].value.replace(/\s+/g,' ').trim();v.prov=v.prov.toUpperCase();
     if(!v.nome)return toast('Scrivi il nome del cliente');if(!tp.value)return toast('Scegli se è privato, azienda o reseller');

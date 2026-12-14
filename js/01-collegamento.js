@@ -102,6 +102,8 @@ const invite=async b=>{const{data,error}=await sb.functions.invoke('invite-user'
 window.ptpCat={voci:async()=>ck(await sb.rpc('listino_voci'))};
 /* clienti per le tendine della Home e dei ticket: solo nome, tipo e reseller (funzione clienti_nomi); cliente nuovo al volo (cliente_nuovo) */
 window.ptpCli={nomi:async()=>ck(await sb.rpc('clienti_nomi')),nuovo:async(n,t,r)=>ck(await sb.rpc('cliente_nuovo',{p_nome:n,p_tipo:t||'',p_rsl:r||''}))};
+/* ricerca dati di un cliente dal nome o dalla partita IVA (funzione cerca-azienda, la stessa dei preventivi) */
+window.ptpCerca=async q=>{const{data,error}=await sb.functions.invoke('cerca-azienda',{body:{q}});if(error)throw await fnErr(error);if(data?.error)throw new Error(data.error);return data||{}};
 /* risorse del piano gratuito usate (solo Proprietario e Admin), dalla funzione uso_risorse (step14) */
 /* pagina «💬 Messaggi»: numero di messaggi nuovi per chat (funzione msg_unread) e avviso in tempo reale dei messaggi nuovi */
 window.ptpMsg={unread:async()=>{const r=await sb.rpc('msg_unread');if(r.error)throw new Error(r.error.message);return r.data&&!Array.isArray(r.data)?r.data:{}},
