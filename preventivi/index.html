@@ -208,6 +208,12 @@ table.list td.num,table.list th.num{text-align:right;font-family:var(--mono);fon
   .sheet .box,.sheet .ogg,.sheet table.items th,.sheet table.items tr.cat td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* tasti comodi al tocco: almeno 44 px, anche quelli piccoli */
+.btn{min-height:44px;padding:9px 14px}.btn.small{min-height:44px;padding:8px 12px;font-size:13.5px}
+nav.tabs button{min-height:44px;padding:9px 14px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+label.f select,select.inp,select{min-height:44px}
+.chk{min-height:44px}.chk input[type=checkbox],input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none;cursor:pointer}
 </style>
 </head>
 <body>
