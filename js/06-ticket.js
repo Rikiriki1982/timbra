@@ -21,11 +21,12 @@ function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id)
 /* ticket: prima in grande la ditta (o il reseller 🤝), sotto più piccolo «↳ cliente finale» e poi la cosa da fare */
 const tPay=t=>t.interno?'🏠 Lavoro interno':t.rsl?.nome?'🤝 '+t.rsl.nome:t.cliente?.nome||'',
  tHead=(t,x)=>{const p=tPay(t),st=x?'text-decoration:line-through':'';return p?[E('b',{class:'big1'},p),t.rsl?.nome&&t.cliente?.nome?E('span',{class:'fin1'},'↳ '+t.cliente.nome):null,E('span',{class:'todo',style:st},t.title)]:[E('b',{class:'big1',style:st},t.title)]};
-/* tocco su un ticket: scheda dal basso con «Apri» (il dito non copre le scritte) */
+/* tocco su un ticket: scheda dal basso con «📅 Posticipa al…» e «Apri» (il dito non copre le scritte) */
 function tixPv(t){const p=PR[t.prio]||PR.normale,k=tCls(t),a=(t.assignees||[]).map(nm);
  pvSheet(tPay(t)||t.title,tPay(t)?E('div',{},t.rsl?.nome&&t.cliente?.nome?E('div',{},'↳ '+t.cliente.nome):null,E('b',{style:'color:var(--tx)'},t.title)):null,[
   ['Stato',({Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)+' · '+TC[k]],['Scadenza',t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'nessuna'],['Urgenza',p[0]],
-  ['Assegnato a',a.join(', ')],['Indirizzo',t.addr||''],['Descrizione',t.desc?(t.desc.length>220?t.desc.slice(0,220)+'…':t.desc):'']],['Apri',()=>tixDetail(t)])}
+  ['Assegnato a',a.join(', ')],['Indirizzo',t.addr||''],['Descrizione',t.desc?(t.desc.length>220?t.desc.slice(0,220)+'…':t.desc):'']],['Apri',()=>tixDetail(t)],
+  canPost(t)?E('button',{class:'btn ok ppost',onclick:()=>postModal(t)},'📅 Posticipa al…'):null)}
 /* unisci ticket: solo dello stesso cliente. Resta il più vecchio, con tutti i titoli e le descrizioni; gli altri si chiudono come «uniti» */
 const tKey=t=>t.interno?'#int':cliKey(t.rsl?.nome)+'|'+cliKey(t.cliente?.nome);
 function mergeModal(ts){ts=ts.filter(t=>t.status!=='Fatto').sort((a,b)=>(a.created||0)-(b.created||0));
@@ -51,7 +52,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
    ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
    E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa','Fatto'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
     S.staff[uid]?.calSync&&t.due?E('button',{class:'btn gh sm',onclick:()=>calModal(t)},'📅 Calendario'):null,
-    isLate(t)&&canMove(t)?E('button',{class:'btn gh sm',onclick:()=>lateModal([t])},'⏰ Ripianifica'):null,
+    canPost(t)?E('button',{class:'btn gh sm',onclick:()=>postModal(t)},'📅 Posticipa'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
     hist?.tix?E('button',{class:'btn gh sm',onclick:()=>tixHist(t)},'🕓 Storico modifiche'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
@@ -253,6 +254,7 @@ const FAQ=[
 ['Cosa sono gli avvisi di accavallamento?','Se inserisci un ticket per la stessa persona nello stesso giorno ti avviso subito, anche con orari diversi (⚠️). Se gli orari, tenendo conto della Durata, si sovrappongono compare ⛔ e quando salvi ti chiedo «Vuoi inserirlo lo stesso?»: rispondi OK se il tecnico può fare i due interventi insieme. Il controllo vale per i ticket che puoi vedere.'],
 ['Come modifico più ticket insieme?','Nella pagina Ticket tocca «☑ Seleziona», spunta i ticket (o «Tutti/nessuno») e usa la barra in basso: ✏️ Modifica cambia stato, urgenza, scadenza, promemoria e assegnatari di tutti in un colpo, ✓ Fatti li chiude, 🗑 li elimina.'],
 ['Posso assegnare un ticket anche se sono un utente?','Sì: quando crei o modifichi un tuo ticket scegli a chi assegnarlo tra colleghi e gruppi. Chi lo riceve può cambiarne lo stato e, se è scaduto, ripianificarlo.'],
+['Come sposto un ticket a un altro giorno?','Tocca il ticket e premi «📅 Posticipa al…»: si apre subito il calendario. Tocca il giorno (o una scelta rapida: prossimo giorno di lavoro, domani, tra una settimana) e premi «Sposta». I giorni grigi non sono lavorativi, il numerino indica quanti impegni ci sono già. Chi ha creato il ticket può anche cambiare l\'ora e, da «👤 Cambia chi lo fa», assegnarlo a un altro.'],
 ['Cosa succede se un ticket scade senza essere fatto?','A fine giornata (all\'orario di uscita della ditta, o alla fine dell\'intervento se finisce dopo) chi l\'ha inserito e chi è assegnato ricevono la notifica «Ticket scaduto». Aprendo l\'app compare il riquadro ⏰: «Ripianifica» lo sposta al giorno lavorativo successivo (salta festivi, giorni di riposo e ferie), «Scegli la data» per un altro giorno, oppure «È fatto», «Modifica» o «Cancella». «Più tardi» lo richiede domani. Ogni cambio finisce nello storico del ticket.'],
 ['Come si usano i gruppi?','In Team crea un gruppo (per esempio «Tecnici») e scegli i membri. Assegnando un ticket al gruppo lo ricevono tutti i membri attivi.'],
 ['Come invito un dipendente?','Con «Invita» inserisci email, nome e ruolo e scegli se mandare l\'email o ottenere un link da inviare tu. L\'accesso è solo su invito. Con «Link di accesso» generi un nuovo link per reimpostare la password.'],
@@ -539,16 +541,48 @@ function lateModal(l){l=l||lateList();if(!l.length){close();return}l.forEach(t=>
   later=()=>{const z=lateSnz();for(const k in z)if(!k||String(z[k]).slice(-10)<T)delete z[k];l.forEach(t=>z[t.id]=t.due+'@'+T);lateSnz(z);close();toast('Te lo richiedo domani')},
   mv=async(t,d)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return toast('Scegli la data');const k=t.id+'@'+t.due;lateGone.add(k);
    try{await db.doc('tix/'+t.id).update({due:d})}catch(e){lateGone.delete(k);return err(e)}toast('«'+t.title+'» ripianificato a '+fmtD(d));again()},
-  card=t=>{const nd=nextWd(t),dt=E('input',{type:'date',min:T,value:nd}),pick=E('div',{class:'row',style:'display:none;margin-top:6px'},dt,E('button',{class:'btn sm',onclick:()=>mv(t,dt.value)},'Sposta qui')),mov=canMove(t),ed=tEd(t);
+  card=t=>{const nd=nextWd(t),mov=canMove(t),ed=tEd(t);
    return E('div',{class:'card',style:'margin:8px 0'},E('b',{},t.title),
     E('div',{class:'mu'},'Scadenza: '+fmtD(t.due)+(t.time?' alle '+t.time:'')+((t.assignees||[]).length?' · 👤 '+t.assignees.map(nm).join(', '):'')),
-    mov?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn ok sm',onclick:()=>mv(t,nd)},'📅 Ripianifica a '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>{pick.style.display=pick.style.display==='none'?'flex':'none'}},'🗓 Scegli la data')):null,
-    pick,
+    mov?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn ok sm',onclick:()=>mv(t,nd)},'📅 Ripianifica a '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>postModal(t,again)},'🗓 Scegli la data')):null,
     E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},'✓ È fatto'),
      ed?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
      ed?E('button',{class:'btn gh sm',onclick:()=>ask('Cancellare il ticket «'+t.title+'»?',()=>{lateGone.add(t.id+'@'+t.due);run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t);toast('Ticket cancellato');again()},'Cancella')},'🗑 Cancella'):null))};
  modal('⏰ '+(l.length===1?'Ticket scaduto':l.length+' ticket scaduti'),E('div',{},E('p',{class:'mu',style:'margin:0'},(l.length===1?'Non è stato segnato come fatto':'Non sono stati segnati come fatti')+' entro la scadenza. Cosa vuoi fare?'),...l.map(card)),
   [E('button',{class:'btn gh',onclick:later},'Più tardi')])}
+
+/* 📅 POSTICIPA AL…: dal tocco sul ticket si apre subito il calendario del mese. Tocchi il giorno e «Sposta».
+   Giorni grigi = non lavorativi (festivi, riposo, ferie); il numerino = impegni già presenti quel giorno.
+   Chi è assegnato cambia solo la data; chi ha creato il ticket (o un Admin) anche l'ora e chi lo fa. */
+const canPost=t=>t.status!=='Fatto'&&canMove(t);
+function postModal(t,after){const T=today(),ed=tEd(t),away=(u,d)=>reqsOn(u,d).some(q=>q.status==='approved'&&!hrly(q)),
+  base=t.due&&t.due>=T?t:{...t,due:addD(T,-1)},nd=nextWd(base),wk=addD(T,7);
+ let sel=nd,ym=sel.slice(0,7),open=false;
+ const tm=ed?E('input',{type:'time',value:t.time||''}):null,ab=ed?asgBox(t):null,
+  dt=ed?E('details',{class:'pasg',ontoggle:e=>{open=e.target.open}},E('summary',{},'👤 Cambia chi lo fa'),ab.el):null,
+  cal=E('div',{class:'pcal'}),qk=E('div',{class:'pqk'}),go=E('button',{class:'btn ok pgo'}),
+  who=()=>{if(!open)return null;const g=ab.get(),same=(a,b)=>[...(a||[])].sort().join()===[...(b||[])].sort().join();return same(g.assignUsers,t.assignUsers)&&same(g.groups,t.groups)?null:g},
+  wd=(d,ps)=>ps.some(u=>sch(u,d)&&!away(u,d)),
+  draw=()=>{const g=who(),ps=g?(g.assignees.length?g.assignees:[t.uid]):people(t),[y,m]=ym.split('-').map(Number),f=new Date(y,m-1,1),off=(f.getDay()+6)%7,n=new Date(y,m,0).getDate(),
+    cnt=d=>Object.values(S.tix).filter(x=>x.id!==t.id&&x.status!=='Fatto'&&x.due===d&&people(x).some(p=>ps.includes(p))).length,
+    prev=ym>T.slice(0,7),mv=k=>{const d=new Date(y,m-1+k,1);ym=d.getFullYear()+'-'+pad(d.getMonth()+1);draw()};
+   cal.replaceChildren(E('div',{class:'pch'},E('button',{class:'btn gh sm',disabled:!prev,'aria-label':'Mese prima',onclick:()=>mv(-1)},'‹'),E('b',{},MESI[m-1]+' '+y),E('button',{class:'btn gh sm','aria-label':'Mese dopo',onclick:()=>mv(1)},'›')),
+    E('div',{class:'pgr'},...['L','M','M','G','V','S','D'].map(x=>E('i',{},x)),...Array.from({length:off},()=>E('span',{})),
+     ...Array.from({length:n},(_,i)=>{const d=ym+'-'+pad(i+1),c=cnt(d),ok=d>=T;
+      return E('button',{type:'button',disabled:!ok,class:'pd'+(wd(d,ps)?'':' off')+(d===T?' tdy':'')+(d===t.due?' cur':'')+(d===sel?' on':''),title:fmtD(d)+(c?' · '+c+' impegni':''),onclick:()=>{sel=d;draw()}},String(i+1),c?E('small',{},c):null)})));
+   qk.replaceChildren(...[[nd,'Prossimo giorno di lavoro'],[addD(T,1),'Domani'],[wk,'Tra una settimana']].filter((x,i,a)=>a.findIndex(z=>z[0]===x[0])===i)
+    .map(([d,l])=>E('button',{type:'button',class:'btn sm '+(d===sel?'':'gh'),onclick:()=>{sel=d;ym=d.slice(0,7);draw()}},l+' · '+fmtD(d))));
+   go.textContent='📅 Sposta a '+fmtD(sel)+(tm&&tm.value?' alle '+tm.value:'')};
+ if(tm)tm.oninput=draw;if(dt)dt.addEventListener('change',draw);
+ go.onclick=async()=>{const g=who(),pt={due:sel};if(tm&&tm.value!==(t.time||''))pt.time=tm.value;if(g)Object.assign(pt,g);
+  if(!ovOk(tConf({...t,...pt},t.id)))return;if(t.due)lateGone.add(t.id+'@'+t.due);
+  go.disabled=true;try{await db.doc('tix/'+t.id).update(pt)}catch(e){go.disabled=false;return err(e)}
+  close();toast('«'+t.title+'» spostato a '+fmtD(sel)+(g?' · 👤 '+g.assignees.map(nm).join(', '):''));if(after)after()};
+ draw();
+ modal('📅 Posticipa al…',E('div',{},E('div',{class:'mu',style:'margin-bottom:6px'},E('b',{style:'color:var(--tx)'},t.title),E('br'),'Data attuale: '+(t.due?fmtD(t.due)+(t.time?' alle '+t.time:''):'senza data')+((t.assignees||[]).length?' · 👤 '+t.assignees.map(nm).join(', '):'')),
+  qk,cal,E('div',{class:'mu pleg'},E('span',{},E('i',{class:'pd on'}),' scelto'),E('span',{},E('i',{class:'pd cur'}),' data attuale'),E('span',{},E('i',{class:'pd off'}),' non lavorativo')),
+  tm?fld('Ora (facoltativa)',tm):null,dt,!ed?E('p',{class:'mu'},'Per cambiare chi lo fa chiedi a chi ha creato il ticket.'):null),
+  [after?E('button',{class:'btn gh',onclick:after},'Indietro'):cancel(),go])}
 
 /* FOTO DEI TICKET SU GOOGLE DRIVE (step16): le foto non occupano spazio su Supabase.
    Il Proprietario collega una volta il Google Drive della ditta con un piccolo script di Google (Apps Script, gratuito):

@@ -28,8 +28,10 @@ test.describe('dipendente assegnato',()=>{
     await expect.poll(async()=>(await tix('t2')).due).toBe('2026-12-07');
     await expect(md.locator('h3')).toHaveText('⏰ Ticket scaduto');
     await md.getByRole('button',{name:'🗓 Scegli la data'}).click();
-    await md.locator('input[type=date]').fill('2026-12-10');
-    await md.getByRole('button',{name:'Sposta qui'}).click();
+    // si apre il calendario «Posticipa al…»: tocco il giorno 10 e «Sposta»
+    await expect(md.locator('h3')).toHaveText('📅 Posticipa al…');
+    await md.locator('.pgr .pd',{hasText:/^10$/}).click();
+    await md.getByRole('button',{name:/Sposta a gio 10/}).click();
     await expect.poll(async()=>(await tix('t1')).due).toBe('2026-12-10');
     await expect(page.locator('#ov')).toHaveCount(0);
     expect(page.errors).toEqual([]);
