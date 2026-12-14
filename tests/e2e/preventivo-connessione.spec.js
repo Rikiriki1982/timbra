@@ -10,7 +10,7 @@ test('connessione: colonna dettaglio a 1/3 e listino VoIP attivabile',async({pag
   const dt=page.locator('#sheet table.cn td.dt').first();
   await expect(dt).toHaveText('Ip continuity');
   const [ds,d]=await dt.evaluate(e=>[e.previousElementSibling.offsetWidth,e.offsetWidth]);
-  expect(Math.abs(d/ds-1/3)).toBeLessThan(0.03);
+  expect(Math.abs(d/(ds+d)-1/3)).toBeLessThan(0.03); // un terzo dello spazio di servizio + dettaglio
 
   // listino VoIP: visibile di base, si toglie e si rimette con la spunta
   await expect(page.locator('#q_voipVis')).toBeChecked();
