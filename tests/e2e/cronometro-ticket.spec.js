@@ -14,13 +14,13 @@ test('avvio, pausa, ripresa e fine lavori con ore precompilate',async({page})=>{
   await page.locator('main').getByText('Caldaia in blocco').click();
   await page.locator('.md').getByRole('button',{name:'Apri'}).click();
   const md=page.locator('.md'),tix=()=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.id==='t1').data);
-  await expect(md).toContainText('⏱️ Cronometro lavori');
+  await expect(md).toContainText('⏱️ Cronometro');
   await expect(md).toContainText('Titolare Prova: 30 min · finito');
   await md.getByRole('button',{name:'▶ Avvio lavori'}).click();
   await expect(md.getByRole('button',{name:'⏸ Pausa'})).toBeVisible();
   expect((await tix()).clk[EMP.id].on).toBeTruthy();
   await page.clock.fastForward(65*60000);                               // 1 ora e 5 minuti di lavoro
-  await expect(md.locator('.crono')).toContainText('1:05:00');
+  await expect(md.locator('.clkc')).toContainText('1:05:00');
   await md.getByRole('button',{name:'⏸ Pausa'}).click();
   await expect(md.getByRole('button',{name:'▶ Riprendi'})).toBeVisible();
   await page.clock.fastForward(30*60000);                               // pausa: non conta

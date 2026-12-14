@@ -211,7 +211,7 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
 function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
  return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu'},'Inizio '+hmOf(w.start||w.t0))),
   E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
-  E('div',{class:'htk'},...(ts.length?ts.map((i,k)=>E('button',{type:'button',class:'on ro',tabindex:'-1'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket'))):[E('button',{type:'button',class:'on ro',tabindex:'-1'},'Senza ticket')])),
+  E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null)):[E('div',{class:'wt'},E('div',{class:'wtt'},'Senza ticket'))])),
   coList(cos,save),
   E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c&&await save([...cos,c]))toast('📍 Punto '+(cos.length+1)+' segnato');e.target.disabled=false}},'📍 Segna coordinate'+(cos.length?' · nuovo punto':''))),
   E('div',{class:'crono',id:'wcrono'},clkHms(wMs(w))),
