@@ -46,7 +46,14 @@ function balCard(u,tit){if(!hasBal(u))return isA()?E('div',{class:'card mu'},'Sa
   E('p',{class:'mu'},'Conteggio dal '+new Date(b.d0+'T12:00').toLocaleDateString('it-IT')+(b.mesi?', maturate fino a fine '+M.toLowerCase():', nessun mese ancora maturato')+'. Le ore maturano ogni mese (1/12 di quelle annuali). Festivi e giorni di riposo non consumano ferie.'))}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3000)};
 const reqsOn=(u,dt,m)=>Object.values(S.reqs).filter(q=>q.uid===u&&q.status!=='rejected'&&(m||q.type!=='modifica')&&q.from<=dt&&dt<=q.to);
-const mineT=(t,u)=>t.uid===u||(t.assignees||[]).includes(u),tixOn=(u,dt)=>Object.values(S.tix).filter(t=>mineT(t,u)&&t.due===dt);
+const mineT=(t,u)=>t.uid===u||(t.assignees||[]).includes(u),tixOn=(u,dt)=>Object.values(S.tix).filter(t=>mineT(t,u)&&tOn(t,dt));
+/* ticket su più giorni: dal = primo giorno, due = ultimo giorno (la scadenza). In mezzo compare solo nei giorni
+   in cui lavora almeno uno degli assegnati (niente festivi e giorni di riposo); il primo e l'ultimo sempre. */
+const dPlus=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)},
+ tMulti=t=>!!(t&&t.dal&&t.due&&t.dal<t.due),tStart=t=>tMulti(t)?t.dal:t.due||'',
+ tOn=(t,d)=>{if(!t.due)return false;if(!tMulti(t))return t.due===d;if(d<t.dal||d>t.due)return false;if(d===t.dal||d===t.due)return true;
+  const ps=(t.assignees||[]).length?t.assignees:[t.uid];return ps.some(u=>sch(u,d))},
+ tDays=t=>{if(!tMulti(t))return t.due?[t.due]:[];const r=[];for(let d=t.dal;d<=t.due&&r.length<370;d=dPlus(d,1))if(tOn(t,d))r.push(d);return r};
 const err=e=>toast('Errore: '+(e?.message||e));
 const run=async p=>{try{await p;return true}catch(e){err(e);return false}};
 /* ore previste in un giorno tolte le ore di permesso approvate */
