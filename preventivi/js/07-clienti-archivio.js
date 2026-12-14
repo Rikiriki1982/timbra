@@ -22,10 +22,14 @@ async function vies(piva){
 }
 $("#bVies").onclick=async()=>{
   const piva=$("#c_piva").value.replace(/\D/g,"");const msg=$("#viesMsg");
-  if(piva.length!==11){msg.textContent="La partita IVA italiana ha 11 cifre.";return}
+  if(piva.length!==11){if(!piva&&$("#c_nome").value.trim().length>=3)return cercaNome();msg.textContent="La partita IVA italiana ha 11 cifre.";return}
   const saved=store.get("clienti",[]).find(x=>String(x.piva||"").replace(/\D/g,"")===piva);
   if(saved){setClient(saved,true);msg.textContent="Cliente già presente: dati presi dai clienti salvati.";return}
   const b=$("#bVies");b.disabled=true;b.textContent="Cerco…";msg.textContent="Ricerca nel registro europeo VIES…";
+  /* prima dal server (funzione cerca-azienda, la stessa della pagina Clienti); se non risponde, dal browser */
+  if(window.PREV_FN){try{const r=await window.PREV_FN("cerca-azienda",{q:piva}),R=r.risultati||[];
+    if(R.length){b.disabled=false;b.textContent="Cerca dati";return applyFound(R[0])}
+    if(r.nota){b.disabled=false;b.textContent="Cerca dati";msg.textContent=r.nota;return}}catch(e){}}
   const d=await vies(piva);b.disabled=false;b.textContent="Cerca dati";
   if(!d){msg.textContent="Servizio VIES non raggiungibile in questo momento: riprova tra poco o inserisci i dati a mano.";return}
   if(!d.isValid){msg.textContent="Partita IVA non trovata o non attiva nel registro VIES: controlla il numero.";return}

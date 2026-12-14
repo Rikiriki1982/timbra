@@ -65,6 +65,7 @@ test.describe('Home',()=>{
     const ov=page.locator('#ovp');
     await expect(ov.locator('button.opt.new')).toHaveCount(0);                            // il reseller non si crea da qui
     await ov.locator('button.opt',{hasText:'Rete Nord'}).click();
+    await page.locator('#ov').getByRole('button',{name:'Salva'}).click();                // Admin: scheda del cliente (con «Cerca dati»), poi Salva
     await expect(v.locator('.hchip').first()).toContainText('Rete Nord');
     await expect(v.locator('.hchip').nth(1)).toContainText('Zeta Impianti');
     const arc=await doc(page,'clienti');expect(arc.v.find(c=>c.nome==='Zeta Impianti')).toMatchObject({rsl:'Rete Nord'});

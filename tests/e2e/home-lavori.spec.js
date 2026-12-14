@@ -80,6 +80,7 @@ test.describe('lavoro per cliente dalla Home',()=>{
     await cerca(page,'rn','Rete Nord');
     await v.locator('#hq').fill('Hotel Lago');
     await v.locator('button.hit',{hasText:'Crea «Hotel Lago»'}).click();
+    await page.locator('#ov').getByRole('button',{name:'Salva'}).click();
     await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Hotel Lago')).toMatchObject({rsl:'Rete Nord'});
     await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
     await expect.poll(async()=>(await works(page)).length).toBe(2);

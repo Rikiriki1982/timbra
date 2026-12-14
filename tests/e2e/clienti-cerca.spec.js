@@ -48,4 +48,30 @@ test.describe('cerca dati cliente',()=>{
     expect((await page.fakeDb()).calls.find(c=>c.fn==='cerca-azienda').body).toEqual({q:'00296180185'});
     expect(page.errors).toEqual([]);
   });
+  test('Home: «Crea» apre la scheda, cerca subito i dati e sceglie il cliente col nome giusto',async({page})=>{
+    await page.goto('/');
+    const v=page.locator('#v'),md=page.locator('#ov');
+    await v.locator('#hq').fill('rossi impianti');
+    await v.locator('button.hit.new').first().click();
+    await expect(md).toContainText('Dati trovati');
+    await expect(md.locator('label.f:has-text("CAP") input')).toHaveValue('27058');
+    await md.getByRole('button',{name:'Salva'}).click();
+    await expect(v.locator('.hchip').first()).toContainText('Rossi Impianti Srl');
+    await expect.poll(async()=>(await archivio(page)).find(c=>c.nome==='Rossi Impianti Srl')).toMatchObject({piva:'01234567890',prov:'PV',tipo:'azienda'});
+    expect(page.errors).toEqual([]);
+  });
+  test('Preventivi: «Cerca dati» usa il server con la P.IVA, e col solo nome cerca per nome',async({page})=>{
+    await page.goto('/preventivi/');
+    await expect(page.locator('#syncSt')).toContainText('Salvato');
+    await page.locator('#c_piva').fill('01234567890');
+    await page.locator('#bVies').click();
+    await expect(page.locator('#viesMsg')).toContainText('Dati trovati');
+    await expect(page.locator('#c_nome')).toHaveValue('Rossi Impianti Srl');
+    expect((await page.fakeDb()).calls.filter(c=>c.fn==='cerca-azienda').map(c=>c.body)).toEqual([{q:'01234567890'}]);
+    await page.locator('#c_piva').fill('');
+    await page.locator('#c_nome').fill('rossi');
+    await page.locator('#bVies').click();
+    await expect.poll(async()=>(await page.fakeDb()).calls.filter(c=>c.fn==='cerca-azienda').map(c=>c.body)).toEqual([{q:'01234567890'},{q:'rossi'}]);
+    expect(page.errors).toEqual([]);
+  });
 });
