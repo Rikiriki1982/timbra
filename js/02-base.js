@@ -49,9 +49,15 @@ const reqsOn=(u,dt,m)=>Object.values(S.reqs).filter(q=>q.uid===u&&q.status!=='re
 const mineT=(t,u)=>t.uid===u||(t.assignees||[]).includes(u),tixOn=(u,dt)=>Object.values(S.tix).filter(t=>mineT(t,u)&&tOn(t,dt));
 /* ticket su più giorni: dal = primo giorno, due = ultimo giorno (la scadenza). In mezzo compare solo nei giorni
    in cui lavora almeno uno degli assegnati (niente festivi e giorni di riposo); il primo e l'ultimo sempre. */
+/* ticket unito che mantiene i giorni dei ticket originali: compare solo nei giorni delle spunte (campo due/dal di ogni spunta).
+   Se il ticket viene spostato e i giorni delle spunte non stanno più dentro, torna a valere il normale dal → due */
+const chkGg=t=>{const l=(t.chk||[]).filter(x=>x.due);if(!l.length)return null;const g=new Set();
+ l.forEach(x=>{if(x.dal&&x.dal<x.due){for(let d=x.dal,i=0;d<=x.due&&i<60;d=dPlus(d,1),i++)g.add(d)}else g.add(x.due)});
+ const a=[...g].sort();return a[0]===t.dal&&a[a.length-1]===t.due?a:null};
 const dPlus=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)},
  tMulti=t=>!!(t&&t.dal&&t.due&&t.dal<t.due),tStart=t=>tMulti(t)?t.dal:t.due||'',
  tOn=(t,d)=>{if(!t.due)return false;if(!tMulti(t))return t.due===d;if(d<t.dal||d>t.due)return false;if(d===t.dal||d===t.due)return true;
+  const cg=chkGg(t);if(cg)return cg.includes(d);
   const ps=(t.assignees||[]).length?t.assignees:[t.uid];return ps.some(u=>sch(u,d))},
  tDays=t=>{if(!tMulti(t))return t.due?[t.due]:[];const r=[];for(let d=t.dal;d<=t.due&&r.length<370;d=dPlus(d,1))if(tOn(t,d))r.push(d);return r};
 const err=e=>toast('Errore: '+(e?.message||e));

@@ -35,23 +35,36 @@ const tKey=t=>t.interno?'#int':cliKey(t.rsl?.nome)+'|'+cliKey(t.cliente?.nome);
 function mergeModal(ts){ts=ts.filter(t=>t.status!=='Fatto').sort((a,b)=>(a.created||0)-(b.created||0));
  if(ts.length<2)return toast('Scegli almeno 2 ticket aperti');if(new Set(ts.map(tKey)).size>1||tKey(ts[0])==='|')return toast('Si uniscono solo ticket dello stesso cliente');
  if(!ts.every(tEd))return toast('Puoi unire solo ticket che hai creato tu');
- const k=ts[0],tit=[...new Set(ts.map(t=>t.title))].join(' + ');
- modal('🔗 Unisci '+ts.length+' ticket',E('div',{},E('p',{},'Resta un solo ticket per '+(tPay(k)||'il cliente')+':'),E('div',{class:'card'},E('b',{},tit),...chkOf(ts).map(x=>E('div',{class:'mu',style:'margin:6px 0 0'},'☐ '+x.t+(x.d?': '+x.d:'')))),
+ const k=ts[0],tit=[...new Set(ts.map(t=>t.title))].join(' + '),cs=chkOf(ts),
+  dd=[...new Set(cs.filter(x=>x.due).map(x=>(x.dal||'')+x.due))],sd=cs.filter(x=>x.due).map(x=>x.dal||x.due).sort(),ed=cs.filter(x=>x.due).map(x=>x.due).sort(),
+  piu=dd.length>1,dIn=E('input',{type:'date',value:sd[0]||'',style:'width:100%'}),wh=E('div',{class:'ch gg3'}),pick=E('div',{}),
+  dIt=cs.map(x=>E('input',{type:'date',value:x.dal||x.due||'',style:'width:100%'}));
+ let gg='tutti';
+ const ggD=()=>{wh.replaceChildren(...[['tutti','📆 Mantieni tutti i giorni'],['uno','📅 Tutto in un giorno'],['scegli','✏️ Scegli i giorni']].map(([v,l])=>E('button',{type:'button',class:gg===v?'on':'',onclick:()=>{gg=v;ggD()}},l)));
+  pick.replaceChildren(gg==='uno'?fld('Quale giorno',dIn):gg==='scegli'?E('div',{},...cs.map((x,i)=>fld('☐ '+x.t,dIt[i]))):E('p',{class:'mu',style:'margin:0'},'Ogni spunta resta nel suo giorno: il ticket compare in agenda solo in quei giorni.'))};
+ if(piu)ggD();
+ modal('🔗 Unisci '+ts.length+' ticket',E('div',{},E('p',{},'Resta un solo ticket per '+(tPay(k)||'il cliente')+':'),E('div',{class:'card'},E('b',{},tit),...cs.map(x=>E('div',{class:'mu',style:'margin:6px 0 0'},'☐ '+(piu&&x.due?'📅 '+chkDt(x)+' · ':'')+x.t+(x.d?': '+x.d:'')))),
+  piu?E('div',{class:'q'},E('b',{},'I ticket sono in giorni diversi. Cosa faccio?'),wh,pick):null,
   E('p',{class:'mu'},'Ogni ticket diventa una spunta ☑ dentro quello che resta. Gli altri '+(ts.length-1)+' si chiudono come «uniti» e restano in Archivio. Assegnatari, foto e cronometri restano dove sono; quelli del ticket che resta si sommano.')),
-  [cancel(),E('button',{class:'btn',onclick:async()=>{close();const au=[...new Set(ts.flatMap(t=>t.assignUsers||[]))],gr=[...new Set(ts.flatMap(t=>t.groups||[]))];
-   const ok=await run((async()=>{await db.doc('tix/'+k.id).update({title:tit,desc:'',chk:chkOf(ts),...(au.length||gr.length?asg(au,gr):{}),merged:[...(k.merged||[]),...ts.slice(1).map(t=>t.id)]});
+  [cancel(),E('button',{class:'btn',onclick:async()=>{if(piu&&gg==='uno'&&!dIn.value)return toast('Scegli il giorno');if(piu&&gg==='scegli'&&dIt.some(i=>!i.value))return toast('Scegli il giorno di ogni spunta');close();const au=[...new Set(ts.flatMap(t=>t.assignUsers||[]))],gr=[...new Set(ts.flatMap(t=>t.groups||[]))];
+   const ok=await run((async()=>{const c2=gg==='scegli'?cs.map((x,i)=>{const v=dIt[i].value;if(v===(x.dal||x.due))return x;const{dal,time,...y}=x;return{...y,due:v}}):cs,
+     a=c2.filter(x=>x.due).map(x=>x.dal||x.due).sort(),b=c2.filter(x=>x.due).map(x=>x.due).sort(),
+     dz=!piu?{}:gg==='uno'||a[0]===b[b.length-1]?{due:gg==='uno'?dIn.value:a[0],dal:'',time:(ts.find(t=>t.due===(gg==='uno'?dIn.value:a[0])&&!tMulti(t))||{}).time||'',chk:c2.map(({due,dal,time,...x})=>x)}
+     :{dal:a[0],due:b[b.length-1],time:(c2.find(x=>(x.dal||x.due)===a[0])||{}).time||'',chk:c2};
+    await db.doc('tix/'+k.id).update({title:tit,desc:'',chk:cs,...dz,...(au.length||gr.length?asg(au,gr):{}),merged:[...(k.merged||[]),...ts.slice(1).map(t=>t.id)]});
     for(const t of ts.slice(1))await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),mergedInto:k.id})})());
    if(ok){S.tsel=null;render();toast('Ticket uniti in «'+tit+'» 🔗')}}},'🔗 Unisci')])}
 /* spunte del ticket unito (campo chk): ogni ticket unito diventa una parte da spuntare {id,t,d,done,by,at,nt,inv,cli}.
    Quando si spunta una parte l'app chiede se mandare subito il rapporto PDF di quella parte o aspettare la fine del ticket */
 const chkId=()=>Math.random().toString(36).slice(2,9),
- chkOf=ts=>ts.flatMap(t=>(t.chk||[]).length?t.chk:[{id:chkId(),t:t.title,d:t.desc||''}]),
+ chkOf=ts=>ts.flatMap(t=>(t.chk||[]).length?t.chk:[{id:chkId(),t:t.title,d:t.desc||'',...(t.due?{due:t.due}:{}),...(tMulti(t)?{dal:t.dal}:{}),...(t.time?{time:t.time}:{})}]),
+ chkDt=x=>(x.dal&&x.dal<x.due?fmtD(x.dal)+' → '+fmtD(x.due):fmtD(x.due))+(x.time?' '+x.time:''),
  chkN=t=>{const l=t.chk||[];return l.length?l.filter(x=>x.done).length+'/'+l.length:''};
 function chkBox(t,back){const l=t.chk||[];if(!l.length)return null;const can=t.status!=='Fatto'&&canRep(t);
  return E('div',{class:'card chkb',style:'margin:8px 0'},E('b',{},'☑ Lavori da fare · '+chkN(t)+' fatti'),
   ...l.map((x,i)=>E('button',{type:'button',class:'chk'+(x.done?' on':''),disabled:!can,onclick:()=>x.done?chkUndo(t,i,back):chkDone(t,i,back)},
    E('span',{class:'chkx'},x.done?'✅':'☐'),
-   E('span',{class:'chkt'},E('b',{style:x.done?'text-decoration:line-through':''},x.t),x.d?E('span',{class:'mu'},x.d):null,
+   E('span',{class:'chkt'},x.due&&chkGg(t)?E('span',{class:'mu'},'📅 '+chkDt(x)):null,E('b',{style:x.done?'text-decoration:line-through':''},x.t),x.d?E('span',{class:'mu'},x.d):null,
     x.done?E('span',{class:'mu'},'Fatto'+(x.by?' da '+nm(x.by):'')+(x.at?' il '+fmtI(x.at):'')+(x.inv?.at?' · 📄 rapporto inviato il '+fmtI(x.inv.at):' · rapporto alla fine del ticket')):null))))}
 const chkPut=(t,i,v)=>{const c=S.tix[t.id]||t,l=(c.chk||[]).map((x,j)=>j===i?{...x,...v}:x);return run(db.doc('tix/'+t.id).update({chk:l})).then(()=>({...c,chk:l}))};
 function chkUndo(t,i,back){ask('Togliere la spunta da «'+t.chk[i].t+'»?',async()=>{const n=await chkPut(t,i,{done:false,by:null,at:null});(back||tixDetail)(n)},'Togli la spunta')}
