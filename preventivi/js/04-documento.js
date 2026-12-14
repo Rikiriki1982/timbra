@@ -44,7 +44,7 @@ function renderConn(){
   $("#sheet").innerHTML=`<div class="lm" style="--lm-col:${esc(az.colore||"#a4c2f4")}">
    <div class="lh"><div>${az.logo?`<img src="${esc(az.logo)}" alt="Logo">`:`<b style="font-size:16pt">${esc(az.nome)}</b>`}</div><div class="web">${esc(az.web)}</div></div>
    <div class="lp">
-    <div class="ogg" data-f="q_oggetto">OGGETTO:<br>${esc(q.oggetto)}</div>
+    <div class="ogg" data-f="q_oggetto">OGGETTO:<br>${esc(q.oggetto).replace(/\n/g,"<br>")}</div>
     <div class="cli"><div class="cn">Spett. ${pf("c_nome",esc(cl.nome))}${cl.piva?`<br>p.iva ${pf("c_piva",esc(cl.piva))}`:""}</div>
      <div class="ca">${pf("c_legale",esc(cliSede(cl)))}${cl.esecutiva?`<br>Sede esecutiva: ${pf("c_esecutiva",esc(cl.esecutiva))}`:""}${cl.cf?`<br>C.F. ${pf("c_cf",esc(cl.cf))}`:""}${cliSdi(cl)}${cl.ref?`<br>Alla c.a. ${pf("c_ref",esc(cl.ref))}`:""}</div></div>
    </div>
@@ -71,7 +71,7 @@ function renderLumia(c){
   $("#sheet").innerHTML=`<div class="lm" style="--lm-col:${esc(az.colore||"#a4c2f4")}">
    <div class="lh"><div>${az.logo?`<img src="${esc(az.logo)}" alt="Logo">`:`<b style="font-size:16pt">${esc(az.nome)}</b>`}</div><div class="web">${esc(az.web)}</div></div>
    <div class="lp">
-    <div class="ogg" data-f="q_oggetto">OGGETTO:<br>${esc(q.oggetto)}</div>
+    <div class="ogg" data-f="q_oggetto">OGGETTO:<br>${esc(q.oggetto).replace(/\n/g,"<br>")}</div>
     <div class="cli"><div class="cn">Spett.${pf("c_nome",esc(cl.nome))}${cl.piva?`<br>p.iva ${pf("c_piva",esc(cl.piva))}`:""}</div>
      <div class="ca">${pf("c_legale",esc(cliSede(cl)))}${cl.esecutiva?`<br>Sede esecutiva: ${pf("c_esecutiva",esc(cl.esecutiva))}`:""}${cl.cf?`<br>C.F. ${pf("c_cf",esc(cl.cf))}`:""}${cliSdi(cl)}${cl.ref?`<br>Alla c.a. ${pf("c_ref",esc(cl.ref))}`:""}</div></div>
    </div>
@@ -128,7 +128,7 @@ function renderSheet(){
     <div class="box"><div class="lbl">Sede legale</div>${pf("c_legale",esc(cliSede(cl))||"—")}
       <div class="lbl" style="margin-top:2mm">Sede esecutiva</div>${pf("c_esecutiva",esc(cl.esecutiva)||(cliSede(cl)?"Coincide con la sede legale":"—"))}</div>
    </div>
-   ${q.oggetto?`<div class="ogg" data-f="q_oggetto"><span>Oggetto</span>${esc(q.oggetto)}</div>`:""}
+   ${q.oggetto?`<div class="ogg" data-f="q_oggetto"><span>Oggetto</span>${esc(q.oggetto).replace(/\n/g,"<br>")}</div>`:""}
    <table class="items"><thead><tr>${useImg?"<th></th>":""}<th>Descrizione</th><th class="num">Q.tà</th><th>U.M.</th>
      ${show==="all"?`<th class="num">Prezzo unit.</th><th class="num">Sc.</th>`:""}${show!=="none"?`<th class="num">Importo</th>`:""}</tr></thead>
     <tbody>${rowsH||`<tr><td colspan="${cols+colsImg}" style="color:#999;padding:6mm 0;text-align:center">Aggiungi le voci del preventivo</td></tr>`}</tbody></table>

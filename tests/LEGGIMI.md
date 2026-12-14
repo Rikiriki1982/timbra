@@ -27,7 +27,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - l'ordine dei file divisi in `js/` e `preventivi/js/` (`controlla-ordine.js`)
 - preventivi: accesso solo per Proprietario/Admin, totali, PDF, archivio online, riapertura dal PDF,
   anteprima ferma su computer e modificabile cliccandola,
-  unione delle modifiche di due admin; preventivo di connessione: cella accanto al servizio larga 1/3, spunta per mostrare o nascondere il listino VoIP
+  unione delle modifiche di due admin; preventivo di connessione: cella accanto al servizio larga 1/3 dello spazio, spunta per mostrare o nascondere il listino VoIP
 - importa un preventivo già fatto (Word .docx, PDF): il testo si legge nel browser, l'AI (finta) ricava i dati,
   la bozza mostra gli avvisi (es. totale del documento diverso dalla somma delle voci) e si salva senza spostare la numerazione
 - completamento del ticket con materiale usato (dal listino, con seriali), ore di lavoro e link alla pagina OneNote;
