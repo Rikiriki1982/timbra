@@ -195,6 +195,16 @@ do $$ declare d jsonb := (select data from public.docs where id = 't9'); begin
   assert d->>'title' = 'Caldaia', 'con le foto il titolo non si cambia';
 end $$;
 
+-- spunte del ticket unito (step18): Mario, assegnato, spunta una parte (chk) ma non cambia il titolo
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+update public.docs set data = data || '{"chk":[{"id":"c1","t":"Caldaia","done":true}],"title":"ancora"}' where id = 't9';
+reset role;
+do $$ declare d jsonb := (select data from public.docs where id = 't9'); begin
+  assert (d->'chk'->0->>'done')::boolean, 'il tecnico assegnato deve poter spuntare le parti del ticket';
+  assert d->>'title' = 'Caldaia', 'con le spunte il titolo non si cambia';
+end $$;
+
 -- listino per i ticket: Mario non legge il listino, ma dalla funzione riceve codice e nome, senza prezzi e senza manodopera
 do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
 insert into public.docs (coll, id, data) values ('prev', 'listino', '{"v":[{"id":"a1","cat":"mat","codice":"VS1","titolo":"Valvola","um":"pz","prezzo":12.5,"costo":7},{"id":"a2","cat":"man","descr":"Manodopera","um":"h","prezzo":40}]}')

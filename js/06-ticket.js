@@ -13,7 +13,7 @@ const fmtR=(t,tm)=>!t.due?'':(tMulti(t)?fmtD(t.dal)+' → '+fmtD(t.due)+' · '+t
 const tSort=(a,b)=>((tStart(a)||'9')+(a.time||'99:99')).localeCompare((tStart(b)||'9')+(b.time||'99:99'))||PRK.indexOf(a.prio||'normale')-PRK.indexOf(b.prio||'normale')||(a.created||0)-(b.created||0);
 let tVis=[];
 function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id);const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),
-  meta=[t.due&&!o.noDate?fmtR(t,1)+durT(t):t.due?(tMulti(t)?'📆 '+fmtR(t)+durT(t):''):'Senza data',a.length?'👤 '+a.join(', '):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
+  meta=[t.due&&!o.noDate?fmtR(t,1)+durT(t):t.due?(tMulti(t)?'📆 '+fmtR(t)+durT(t):''):'Senza data',a.length?'👤 '+a.join(', '):'',(t.chk||[]).length?'☑ '+chkN(t):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixPv(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
@@ -28,26 +28,48 @@ const tPay=t=>t.interno?'🏠 Lavoro interno':t.rsl?.nome?'🤝 '+t.rsl.nome:t.c
 function tixPv(t){const p=PR[t.prio]||PR.normale,k=tCls(t),a=(t.assignees||[]).map(nm);
  pvSheet(tPay(t)||t.title,tPay(t)?E('div',{},t.rsl?.nome&&t.cliente?.nome?E('div',{},'↳ '+t.cliente.nome):null,E('b',{style:'color:var(--tx)'},t.title)):null,[
   ['Stato',({Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)+' · '+TC[k]],[tMulti(t)?'Giorni':'Scadenza',t.due?fmtR(t,2)+durT(t):'nessuna'],['Urgenza',p[0]],
-  ['Assegnato a',a.join(', ')],['Indirizzo',t.addr||''],['Descrizione',t.desc?(t.desc.length>220?t.desc.slice(0,220)+'…':t.desc):'']],['Apri',()=>tixDetail(t)],
+  ['Assegnato a',a.join(', ')],['Indirizzo',t.addr||''],['Lavori da fare',(t.chk||[]).length?(t.chk.map(x=>(x.done?'✅ ':'☐ ')+x.t).join('\n')):''],['Descrizione',t.desc?(t.desc.length>220?t.desc.slice(0,220)+'…':t.desc):'']],['Apri',()=>tixDetail(t)],
   canPost(t)?E('button',{class:'btn ok ppost',onclick:()=>postModal(t)},'📅 Posticipa al…'):null)}
 /* unisci ticket: solo dello stesso cliente. Resta il più vecchio, con tutti i titoli e le descrizioni; gli altri si chiudono come «uniti» */
 const tKey=t=>t.interno?'#int':cliKey(t.rsl?.nome)+'|'+cliKey(t.cliente?.nome);
 function mergeModal(ts){ts=ts.filter(t=>t.status!=='Fatto').sort((a,b)=>(a.created||0)-(b.created||0));
  if(ts.length<2)return toast('Scegli almeno 2 ticket aperti');if(new Set(ts.map(tKey)).size>1||tKey(ts[0])==='|')return toast('Si uniscono solo ticket dello stesso cliente');
  if(!ts.every(tEd))return toast('Puoi unire solo ticket che hai creato tu');
- const k=ts[0],tit=[...new Set(ts.map(t=>t.title))].join(' + '),ds=ts.map(t=>'• '+t.title+(t.desc?': '+t.desc:'')).join('\n');
- modal('🔗 Unisci '+ts.length+' ticket',E('div',{},E('p',{},'Resta un solo ticket per '+(tPay(k)||'il cliente')+':'),E('div',{class:'card'},E('b',{},tit),E('p',{class:'mu',style:'white-space:pre-wrap;margin:6px 0 0'},ds)),
-  E('p',{class:'mu'},'Gli altri '+(ts.length-1)+' si chiudono come «uniti» e restano in Archivio. Assegnatari, foto e cronometri restano dove sono; quelli del ticket che resta si sommano.')),
+ const k=ts[0],tit=[...new Set(ts.map(t=>t.title))].join(' + ');
+ modal('🔗 Unisci '+ts.length+' ticket',E('div',{},E('p',{},'Resta un solo ticket per '+(tPay(k)||'il cliente')+':'),E('div',{class:'card'},E('b',{},tit),...chkOf(ts).map(x=>E('div',{class:'mu',style:'margin:6px 0 0'},'☐ '+x.t+(x.d?': '+x.d:'')))),
+  E('p',{class:'mu'},'Ogni ticket diventa una spunta ☑ dentro quello che resta. Gli altri '+(ts.length-1)+' si chiudono come «uniti» e restano in Archivio. Assegnatari, foto e cronometri restano dove sono; quelli del ticket che resta si sommano.')),
   [cancel(),E('button',{class:'btn',onclick:async()=>{close();const au=[...new Set(ts.flatMap(t=>t.assignUsers||[]))],gr=[...new Set(ts.flatMap(t=>t.groups||[]))];
-   const ok=await run((async()=>{await db.doc('tix/'+k.id).update({title:tit,desc:ds,...(au.length||gr.length?asg(au,gr):{}),merged:ts.slice(1).map(t=>t.id)});
+   const ok=await run((async()=>{await db.doc('tix/'+k.id).update({title:tit,desc:'',chk:chkOf(ts),...(au.length||gr.length?asg(au,gr):{}),merged:[...(k.merged||[]),...ts.slice(1).map(t=>t.id)]});
     for(const t of ts.slice(1))await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),mergedInto:k.id})})());
    if(ok){S.tsel=null;render();toast('Ticket uniti in «'+tit+'» 🔗')}}},'🔗 Unisci')])}
+/* spunte del ticket unito (campo chk): ogni ticket unito diventa una parte da spuntare {id,t,d,done,by,at,nt,inv,cli}.
+   Quando si spunta una parte l'app chiede se mandare subito il rapporto PDF di quella parte o aspettare la fine del ticket */
+const chkId=()=>Math.random().toString(36).slice(2,9),
+ chkOf=ts=>ts.flatMap(t=>(t.chk||[]).length?t.chk:[{id:chkId(),t:t.title,d:t.desc||''}]),
+ chkN=t=>{const l=t.chk||[];return l.length?l.filter(x=>x.done).length+'/'+l.length:''};
+function chkBox(t,back){const l=t.chk||[];if(!l.length)return null;const can=t.status!=='Fatto'&&canRep(t);
+ return E('div',{class:'card chkb',style:'margin:8px 0'},E('b',{},'☑ Lavori da fare · '+chkN(t)+' fatti'),
+  ...l.map((x,i)=>E('button',{type:'button',class:'chk'+(x.done?' on':''),disabled:!can,onclick:()=>x.done?chkUndo(t,i,back):chkDone(t,i,back)},
+   E('span',{class:'chkx'},x.done?'✅':'☐'),
+   E('span',{class:'chkt'},E('b',{style:x.done?'text-decoration:line-through':''},x.t),x.d?E('span',{class:'mu'},x.d):null,
+    x.done?E('span',{class:'mu'},'Fatto'+(x.by?' da '+nm(x.by):'')+(x.at?' il '+fmtI(x.at):'')+(x.inv?.at?' · 📄 rapporto inviato il '+fmtI(x.inv.at):' · rapporto alla fine del ticket')):null))))}
+const chkPut=(t,i,v)=>{const c=S.tix[t.id]||t,l=(c.chk||[]).map((x,j)=>j===i?{...x,...v}:x);return run(db.doc('tix/'+t.id).update({chk:l})).then(()=>({...c,chk:l}))};
+function chkUndo(t,i,back){ask('Togliere la spunta da «'+t.chk[i].t+'»?',async()=>{const n=await chkPut(t,i,{done:false,by:null,at:null});(back||tixDetail)(n)},'Togli la spunta')}
+function chkDone(t,i,back){const x=t.chk[i],nt=E('textarea',{rows:2,placeholder:'Note su questa parte (facoltative, vanno nel rapporto)'},x.nt||''),
+  last=(t.chk||[]).every((y,j)=>j===i||y.done),
+  go=async ora=>{close();const at=Date.now(),n=await chkPut(t,i,{done:true,by:uid,at,nt:nt.value.trim()});
+   if(ora)return setTimeout(()=>tixSend(chkPart(n,i),{mark:(via,cli)=>{if(via)chkPut(n,i,{inv:{at:Date.now(),a:cli.email,via,by:uid},cli})}}),50);
+   (back||tixDetail)(n);toast(last?'Tutte le parti sono fatte: premi «✓ Completa» per chiudere il ticket':'Rapporto alla fine del ticket ✓')};
+ modal('✅ '+x.t,E('div',{},E('p',{},'Fatto! Vuoi mandare subito al cliente il rapporto di questa parte, oppure tutto insieme alla fine del ticket?'),fld('Note',nt)),
+  [E('button',{class:'btn gh',onclick:()=>(back||tixDetail)(t)},'Annulla'),E('button',{class:'btn gh',onclick:()=>go(false)},'⏳ Alla fine del ticket'),E('button',{class:'btn ok',onclick:()=>go(true)},'📄 Invia report ora')])}
+// rapporto di una sola parte: stesso PDF del ticket, con titolo e richiesta di quella parte
+const chkPart=(t,i)=>{const x=t.chk[i];return{...t,title:x.t,desc:x.d,doneAt:x.at,part:t.title,chk:null,rep:{note:x.nt||'',cli:x.cli||t.rep?.cli,inv:x.inv}}};
 /* link universale di Google Maps: sul telefono apre l'app Maps già in navigazione verso l'indirizzo, sul computer apre il sito */
 const mapsUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(String(a||'').trim());
 function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),can=isA()||t.uid===uid,
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
  modal(E('span',{class:'tttl'},t.title),E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
-   t.desc?E('p',{class:'tdesc'},t.desc):null,t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
+   t.desc?E('p',{class:'tdesc'},t.desc):null,chkBox(t),t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
    t.interno?E('div',{style:'margin:4px 0'},intLbl()):null,
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
@@ -61,14 +83,14 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
     can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
-const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',dal:'Primo giorno',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro',rsl:'Reseller',gps:'Posizione'},
+const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',dal:'Primo giorno',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro',chk:'Spunte',rsl:'Reseller',gps:'Posizione'},
  TXS={Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'};
 function txv(k,v){if(v==null||v===''||(Array.isArray(v)&&!v.length))return'—';
  if(k==='status')return TXS[v]||v;if(k==='prio')return(PR[v]||[v])[0];if(k==='due'||k==='dal')return fmtD(v);
  if(k==='dur')return v>=60?(Math.floor(v/60)+' h'+(v%60?' '+v%60+' min':'')):v+' min';if(k==='rem')return+v?(v>=1440?'1 giorno':v>=60?(v/60)+' ore':v+' min')+' prima':'nessuno';
  if(k==='assignees')return[].concat(v).map(nm).join(', ');if(k==='uid')return nm(v);if(k==='gnames')return[].concat(v).join(', ');
  if(k==='photo')return v==='[nuova foto]'?'nuova foto':'foto';if(k==='foto')return Array.isArray(v)?v.length+' foto':'—';if(k==='audio')return'vocale';if(k==='desc'){v=String(v);return v.length>80?v.slice(0,80)+'…':v}
- if(k==='clk')return clkTxt(v);if(k==='gps')return gpsTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
+ if(k==='clk')return clkTxt(v);if(k==='chk')return Array.isArray(v)?v.filter(x=>x.done).length+'/'+v.length+' fatte':'—';if(k==='gps')return gpsTxt(v);if(typeof v==='object')return Array.isArray(v)?v.join(', '):(v.numero?'n. '+v.numero:v.nome!==undefined?v.nome:JSON.stringify(v));return String(v)}
 function txLines(r){const c=r.changes||{};
  if(r.action==='update')return Object.keys(c).filter(k=>TXF[k]&&Array.isArray(c[k])).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k][0])+'  ⇒  '+txv(k,c[k][1])));
  return['status','prio','due','assignees','gnames','photo','audio'].filter(k=>c[k]!=null&&c[k]!==''&&!(Array.isArray(c[k])&&!c[k].length)&&!(k==='status'&&r.action==='insert'&&c[k]==='Fare')).map(k=>E('div',{class:'mu'},TXF[k]+': '+txv(k,c[k])))}
@@ -491,11 +513,12 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
   const mat=mq==='no'?[]:[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
    u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now(),...(mq==='no'?{noMat:true}:{})}};
   if(mq==='si'&&!mat.length){msg.textContent='Scrivi il materiale usato, oppure rispondi «No».';return}
-  if(!done){u.status='Fatto';u.doneAt=Date.now()}
+  if(!done){u.status='Fatto';u.doneAt=Date.now();if((t.chk||[]).some(x=>!x.done))u.chk=t.chk.map(x=>x.done?x:{...x,done:true,by:uid,at:Date.now()})}
   if(r.cli)u.rep.cli=r.cli;if(r.inv)u.rep.inv=r.inv;                 // dati del cliente e invio del rapporto restano
   run(db.doc('tix/'+t.id).update(u));close();toast(done?'Materiale e ore salvati':'Ticket completato: spostato in Archivio 🗄');return{...t,...u}},
   send=()=>{const x=save();if(x)setTimeout(()=>tixSend(x),50)};
- modal((done?'🧰 ':'✓ Completa · ')+t.title,E('div',{},dl,
+ const nChk=done?0:(t.chk||[]).filter(x=>!x.done).length;
+ modal((done?'🧰 ':'✓ Completa · ')+t.title,E('div',{},dl,nChk?E('p',{class:'mu',style:'margin:0 0 8px'},'☑ '+(nChk>1?nChk+' parti non sono ancora spuntate: verranno segnate come fatte.':'1 parte non è ancora spuntata: verrà segnata come fatta.')):null,
   E('div',{class:'q'},E('b',{},'Hai usato materiale?'),mqB),matBox,
   E('div',{class:'f'},E('span',{},'Ore di lavoro'+(!r.min&&!done&&cm?' (dal cronometro: correggi se serve)':'')),E('div',{class:'row',style:'margin:0'},hh,'ore',mm,'minuti'),
    t.clk&&Object.keys(t.clk).length?E('div',{class:'mu',style:'font-size:13px;margin-top:4px'},'⏱️ Cronometro: '+clkTxt(t.clk,1)+(Object.keys(t.clk).length>1?' · totale '+fmtMin(cm):'')):null),
@@ -505,19 +528,19 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
 /* rapporto di intervento in PDF (senza prezzi) da mandare al cliente: gratis, con le app di posta del telefono/computer.
    Nome ed email del cliente restano nel ticket (rep.cli) e l'invio viene segnato (rep.inv), così la volta dopo sono già scritti. */
 const canShareF=(()=>{try{return!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'p.pdf',{type:'application/pdf'})]}))}catch(e){return false}})();
-async function tixCli(t){const r=t.rep||{};if(r.cli&&(r.cli.nome||r.cli.email))return r.cli;if(t.cliente)return t.cliente;
+async function tixCli(t){const r=t.rep||{};if(r.cli&&(r.cli.nome||r.cli.email))return r.cli;const pc=(t.chk||[]).find(x=>x.cli?.email)?.cli;if(pc)return pc;if(t.cliente)return t.cliente;
  if(isA()&&t.preventivo?.id)try{const c=(await db.doc('prevq/'+t.preventivo.id).get()).data()?.cliente;if(c)return{nome:c.nome||'',email:c.email||''}}catch(e){}
  return{nome:'',email:''}}
-async function tixSend(t){const c=await tixCli(t),r=t.rep||{},az=cf().name,
+async function tixSend(t,o){const c=await tixCli(t),r=t.rep||{},az=cf().name,
  cn=E('input',{value:c.nome||'',placeholder:'Nome del cliente'}),em=E('input',{type:'email',value:c.email||'',placeholder:'nome@cliente.it'}),
- sb=E('input',{value:('Rapporto di intervento – '+(t.title||'')).slice(0,150)}),
+ sb=E('input',{value:('Rapporto di intervento – '+(t.part?t.part+' · ':'')+(t.title||'')).slice(0,150)}),
  tx=E('textarea',{rows:7},'Gentile '+(c.nome||'cliente')+',\n\nin allegato il rapporto dell\'intervento del '+new Date(t.doneAt||r.at||Date.now()).toLocaleDateString('it-IT')+(t.title?' («'+t.title.replace(/\s+/g,' ')+'»)':'')+'.\n\nRestiamo a disposizione per qualsiasi chiarimento.\n\nCordiali saluti'+(az?'\n'+az:'')),
  pdf=()=>tixPdf(t,{nome:cn.value.trim(),email:em.value.trim()}),
  file=()=>new File([pdf()],tixPdfName(t),{type:'application/pdf'}),
  down=()=>{const a=E('a',{href:URL.createObjectURL(file()),download:tixPdfName(t)});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
- mark=via=>{const cli={nome:cn.value.trim(),email:em.value.trim()},u={rep:{...r,cli}};if(via)u.rep.inv={at:Date.now(),a:cli.email,via,by:uid};run(db.doc('tix/'+t.id).update(u))};
+ mark=via=>{const cli={nome:cn.value.trim(),email:em.value.trim()};if(o?.mark)return o.mark(via,cli);const u={rep:{...r,cli}};if(via)u.rep.inv={at:Date.now(),a:cli.email,via,by:uid};run(db.doc('tix/'+t.id).update(u))};
  modal('📄 Rapporto di intervento',E('div',{},
-  E('p',{class:'mu',style:'margin:0 0 8px;font-size:13px'},'PDF senza prezzi: lavoro svolto, ore, materiale con seriali, note e spazio per le firme.'+(r.inv?.at?' Già inviato il '+fmtI(r.inv.at)+(r.inv.a?' a '+r.inv.a:'')+'.':'')),
+  E('p',{class:'mu',style:'margin:0 0 8px;font-size:13px'},(t.part?'Rapporto solo di questa parte del ticket. ':'')+'PDF senza prezzi: lavoro svolto, ore, materiale con seriali, note e spazio per le firme.'+(r.inv?.at?' Già inviato il '+fmtI(r.inv.at)+(r.inv.a?' a '+r.inv.a:'')+'.':'')),
   fld('Cliente',cn),fld('Email del cliente',em),fld('Oggetto',sb),fld('Testo',tx)),
   [...(canShareF?[E('button',{class:'btn ok',onclick:async()=>{try{await navigator.share({files:[file()],title:sb.value,text:tx.value});mark('condivisione');close();toast('Rapporto inviato')}catch(e){if(e&&e.name!=='AbortError')toast('Condivisione non riuscita: usa «Email»')}}},'📤 Condividi')]:[]),
    E('button',{class:'btn'+(canShareF?'':' ok'),title:'Si apre la posta con il testo già scritto; il PDF si scarica e va allegato',onclick:()=>{down();const u='mailto:'+encodeURIComponent(em.value.trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(sb.value)+'&body='+encodeURIComponent(tx.value);setTimeout(()=>{location.href=u},600);mark('email');close();toast('PDF scaricato: allegalo alla email che si apre')}},'✉️ Email'),

@@ -107,7 +107,7 @@ test.describe('Home',()=>{
     await expect(md).toContainText('Stampante etichette + Wifi magazzino');
     await md.getByRole('button',{name:'🔗 Unisci'}).click();
     await expect.poll(async()=>(await doc(page,'t2')).status).toBe('Fatto');
-    expect(await doc(page,'t1')).toMatchObject({title:'Stampante etichette + Wifi magazzino',desc:'• Stampante etichette: Non stampa\n• Wifi magazzino: Cade spesso',status:'Fare',merged:['t2']});
+    expect(await doc(page,'t1')).toMatchObject({title:'Stampante etichette + Wifi magazzino',desc:'',status:'Fare',merged:['t2'],chk:[{t:'Stampante etichette',d:'Non stampa'},{t:'Wifi magazzino',d:'Cade spesso'}]});
     expect((await doc(page,'t2')).mergedInto).toBe('t1');
     await expect(sug).toHaveCount(0);
     expect(page.errors).toEqual([]);

@@ -73,7 +73,8 @@ function tixPdf(t,cli){const d=pdfNew(),r=t.rep||{},M=40,MW=d.W-2*M,lim=d.H-70,K
   sec=s=>{need(46);y+=10;d.text(M,y,s,10.5,{b:1,c:'#4f46e5'});y+=5;d.line(M,y,d.W-M,y,.4,'#c9d0de');y+=15},
   kv=(k,v)=>{if(!v)return;pdfWrap(v,9.5,0,MW-K).forEach((l,i)=>{need(13);if(!i)d.text(M,y,k,9.5,{c:'#5b6578'});d.text(M+K,y,l,9.5,{c:'#1a2233'});y+=13})};
  if(cli.nome||cli.email){sec('Cliente');kv('Cliente',cli.nome);kv('Email',cli.email)}
- sec('Intervento');kv('Oggetto',t.title);kv('Richiesta',t.desc);kv('Data',dt);kv('Tecnico',tixTec(t));kv('Ore di lavoro',r.min?fmtMin(r.min):'');
+ sec('Intervento');if(t.part)kv('Ticket',t.part);kv(t.part?'Parte':'Oggetto',t.title);kv('Richiesta',t.desc);kv('Data',dt);kv('Tecnico',tixTec(t));kv('Ore di lavoro',r.min?fmtMin(r.min):'');
+ const ck=(t.chk||[]);if(ck.length){sec('Lavori svolti');ck.forEach(x=>kv(x.done?'Fatto'+(x.at?' '+new Date(x.at).toLocaleDateString('it-IT'):''):'Da fare',x.t+(x.d?': '+x.d:'')+(x.nt?' – '+x.nt:'')))}
  const mat=(r.mat||[]).filter(m=>m.d);
  if(mat.length){sec('Materiale usato');const rows=[];
   mat.forEach((m,i)=>{const f=i%2?'#f8f9fc':null;rows.push({c:[m.d,m.q||''],fill:f});
