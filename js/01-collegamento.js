@@ -103,7 +103,7 @@ window.ptpCat={voci:async()=>ck(await sb.rpc('listino_voci'))};
 /* clienti per le tendine della Home e dei ticket: solo nome, tipo e reseller (funzione clienti_nomi); cliente nuovo al volo (cliente_nuovo) */
 /* lavoro in squadra (più tecnici sullo stesso lavoro) e correzione dell'ora di inizio: funzioni controllate dal database */
 const wrk=async(f,a)=>{const r=await sb.rpc(f,a);if(r.error&&/lavoro_|PGRST202|Could not find the function/i.test(r.error.message+' '+(r.error.code||'')))throw new Error('Manca l\'aggiornamento del database: incolla il file SQL nell\'SQL Editor di Supabase');return ck(r)};
-window.ptpWork={squadra:(w,u)=>wrk('lavoro_squadra',{p_work:w,p_uids:u}),azione:(w,d)=>wrk('lavoro_azione',{p_work:w,p_do:d}),inizio:(w,ms)=>wrk('lavoro_inizio',{p_work:w,p_ms:ms})};
+window.ptpWork={squadra:(w,u)=>wrk('lavoro_squadra',{p_work:w,p_uids:u}),azione:(w,d)=>wrk('lavoro_azione',{p_work:w,p_do:d}),inizio:(w,ms)=>wrk('lavoro_inizio',{p_work:w,p_ms:ms}),ticket:(w,t)=>wrk('lavoro_ticket',{p_work:w,p_tix:t})};
 window.ptpCli={nomi:async()=>ck(await sb.rpc('clienti_nomi')),nuovo:async(n,t,r)=>ck(await sb.rpc('cliente_nuovo',{p_nome:n,p_tipo:t||'',p_rsl:r||''}))};
 /* ricerca dati di un cliente dal nome o dalla partita IVA (funzione cerca-azienda, la stessa dei preventivi) */
 window.ptpCerca=async q=>{const{data,error}=await sb.functions.invoke('cerca-azienda',{body:{q}});if(error)throw await fnErr(error);if(data?.error)throw new Error(data.error);return data||{}};

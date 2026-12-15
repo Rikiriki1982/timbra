@@ -69,3 +69,19 @@ test.describe('il collega',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+
+test.describe('ticket scelto dopo',()=>{
+  test.use({db:seed({docs:[company,clienti,tix,entrato(ADMIN),
+    {coll:'work',id:'w3',data:{uid:ADMIN.id,date:'2026-11-17',t0:T0,cli:'Pizzeria Mare',start:T0,on:T0,ms:0,sq:[EMP.id]}}]})});
+  test('«🎫 Scegli il ticket» collega il ticket a lavoro iniziato',async({page})=>{
+    await apri(page);const v=page.locator('#v');
+    await expect(v).toContainText('Senza ticket');
+    await v.getByRole('button',{name:'🎫 Scegli il ticket'}).click();
+    const md=page.locator('.md');await expect(md).toContainText('conta anche sul ticket, per te e per Mario Dipendente');
+    await expect(md.getByRole('button',{name:'Collega'})).toBeDisabled();
+    await md.getByRole('button',{name:'Rete ufficio'}).click();
+    await md.getByRole('button',{name:'Collega'}).click();
+    await expect.poll(async()=>(await calls(page,'lavoro_ticket')).map(c=>c.args)).toEqual([{p_work:'w3',p_tix:['t1']}]);
+    expect(page.errors).toEqual([]);
+  });
+});

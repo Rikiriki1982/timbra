@@ -613,7 +613,7 @@ begin
     end if;
     for tid in select public.work_tixs(w) loop
       update public.docs set data = jsonb_set(data, '{assignees}',
-          case when jsonb_typeof(data->'assignees') <> 'array' then jsonb_build_array(u::text)
+          case when coalesce(jsonb_typeof(data->'assignees'), '') <> 'array' then jsonb_build_array(u::text)
                when data->'assignees' ? u::text then data->'assignees' else data->'assignees' || to_jsonb(u::text) end)
         || case when w ? 'on' then jsonb_build_object('clk_who', jsonb_build_object(u::text, '{"a":"start"}'::jsonb)) else '{}'::jsonb end
        where coll = 'tix' and id = tid and coalesce(data->>'status', '') <> 'Fatto';
@@ -686,6 +686,64 @@ begin
 end $$;
 revoke all on function public.lavoro_inizio(text, bigint) from public, anon;
 grant execute on function public.lavoro_inizio(text, bigint) to authenticated;
+
+-- Ticket scelto DOPO aver iniziato il lavoro (tocco su «Senza ticket»): si aggiunge al lavoro di chi l'ha iniziato
+-- e dei colleghi ancora al lavoro; ognuno viene assegnato e il suo cronometro sul ticket parte con le ore già fatte.
+create or replace function public.lavoro_ticket(p_work text, p_tix text[])
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  me text := auth.uid()::text;
+  t bigint := floor(extract(epoch from now()) * 1000);
+  w jsonb; r record; tid text; td jsonb; L jsonb; nw jsonb := '[]'::jsonb; tt text; u text; done bigint; was boolean; n int := 0;
+begin
+  if public.my_role() is null then raise exception 'Accesso negato'; end if;
+  select data into w from public.docs where coll = 'work' and id = p_work for update;
+  if w is null or w->>'uid' is distinct from me then raise exception 'Lavoro non trovato'; end if;
+  if w ? 'end' then raise exception 'Il lavoro è già finito'; end if;
+  if w ? 'grp' then raise exception 'Il ticket lo sceglie chi ha iniziato il lavoro'; end if;
+  select coalesce(jsonb_agg(x), '[]'::jsonb) into L from public.work_tixs(w) x;
+  foreach tid in array coalesce(p_tix, '{}'::text[]) loop
+    if L ? tid or nw ? tid then continue; end if;
+    select data into td from public.docs where coll = 'tix' and id = tid;
+    if td is null or coalesce(td->>'status', '') = 'Fatto' then continue; end if;
+    if coalesce(public.my_role(), '') = 'user' and td->>'uid' is distinct from me and not coalesce(td->'assignees' ? me, false) then continue; end if;
+    nw := nw || to_jsonb(tid);
+  end loop;
+  if jsonb_array_length(nw) = 0 then return 0; end if;
+  L := L || nw;
+  select string_agg(coalesce(d.data->>'title', 'Ticket'), ' + ' order by x.o) into tt
+    from jsonb_array_elements_text(L) with ordinality x(id, o) left join public.docs d on d.coll = 'tix' and d.id = x.id;
+  perform set_config('timbra.sq', '1', true);
+  for r in select id, data from public.docs where coll = 'work' and (id = p_work or (data->>'grp' = p_work and not data ? 'end')) loop
+    u := r.data->>'uid';
+    update public.docs set data = (data - 'tixs') || jsonb_build_object('tix', L->>0, 'tixT', tt)
+        || case when jsonb_array_length(L) > 1 then jsonb_build_object('tixs', L) else '{}'::jsonb end
+     where coll = 'work' and id = r.id;
+    done := coalesce((r.data->>'ms')::bigint, 0) + case when r.data ? 'on' then greatest(t - (r.data->>'on')::bigint, 0) else 0 end;
+    for tid in select jsonb_array_elements_text(nw) loop
+      select coalesce(data->'clk'->u ? 'on', false) into was from public.docs where coll = 'tix' and id = tid;
+      update public.docs set data = jsonb_set(data, '{assignees}',
+          case when coalesce(jsonb_typeof(data->'assignees'), '') <> 'array' then jsonb_build_array(u)
+               when data->'assignees' ? u then data->'assignees' else data->'assignees' || to_jsonb(u) end)
+        || jsonb_build_object('clk_who', jsonb_build_object(u, '{"a":"start"}'::jsonb))
+       where coll = 'tix' and id = tid;
+      if not was then                                                  -- le ore già fatte dall'inizio del lavoro
+        if not r.data ? 'on' then                                      -- lavoro in pausa: anche il cronometro del ticket
+          update public.docs set data = data || jsonb_build_object('clk_who', jsonb_build_object(u, '{"a":"pause"}'::jsonb)) where coll = 'tix' and id = tid;
+        end if;
+        if done > 0 then
+          update public.docs set data = data || jsonb_build_object('clk_who', jsonb_build_object(u, jsonb_build_object('a', 'shift', 'dt', done)))
+           where coll = 'tix' and id = tid;
+        end if;
+      end if;
+    end loop;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.lavoro_ticket(text, text[]) from public, anon;
+grant execute on function public.lavoro_ticket(text, text[]) to authenticated;
 
 -- nomi dei clienti per le tendine della Home e dei ticket: tutti gli utenti vedono solo nome, tipo e reseller
 -- (niente indirizzi, partite IVA o contatti, che restano a Proprietario e Admin)
