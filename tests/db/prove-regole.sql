@@ -424,6 +424,27 @@ do $$ declare l jsonb := (select data from public.docs where coll = 'work' and d
   assert not c ? 'on', 'cronometro di Luca sul ticket in pausa';
 end $$;
 
+-- ticket scelto dopo: Mario inizia «senza ticket» con Luca, poi sceglie il ticket «Stampante»: collegato a tutti e due con le ore già fatte
+insert into public.docs (coll, id, data) values ('tix', 'tp', '{"uid":"00000000-0000-4000-8000-000000000002","title":"Stampante","status":"Fare"}');
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+insert into public.docs (coll, id, data) values ('work', 'wt', jsonb_build_object('uid', '00000000-0000-4000-8000-000000000002',
+  'date', to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'do', 'start'));
+do $$ begin
+  perform public.lavoro_squadra('wt', array['00000000-0000-4000-8000-000000000004']::uuid[]);
+  perform public.lavoro_inizio('wt', (select (data->>'start')::bigint from public.docs where coll = 'work' and id = 'wt') - 3600000);
+  assert public.lavoro_ticket('wt', array['tp', 'nonesiste']) = 2, 'ticket collegato al lavoro di Mario e di Luca';
+  assert public.lavoro_ticket('wt', array['tp']) = 0, 'già collegato: niente da fare';
+end $$;
+reset role;
+do $$ declare m jsonb := (select data from public.docs where coll = 'work' and id = 'wt'); l jsonb := (select data from public.docs where coll = 'work' and data->>'grp' = 'wt');
+  t jsonb := (select data from public.docs where coll = 'tix' and id = 'tp'); begin
+  assert m->>'tix' = 'tp' and m->>'tixT' = 'Stampante' and l->>'tix' = 'tp', 'il ticket è sul lavoro di entrambi';
+  assert t->'assignees' ? '00000000-0000-4000-8000-000000000004' and t->'clk'->'00000000-0000-4000-8000-000000000004' ? 'on', 'Luca assegnato con il cronometro acceso';
+  assert (t->'clk'->'00000000-0000-4000-8000-000000000002'->>'ms')::bigint between 3590000 and 3610000
+     and (t->'clk'->'00000000-0000-4000-8000-000000000004'->>'ms')::bigint between 3590000 and 3610000, 'l''ora già fatta conta sul ticket: ' || (t->'clk')::text;
+end $$;
+
 -- messaggi: chat «Timbrature» (avvisi automatici, nessuno ci scrive) e chat «Interna» (tutti)
 insert into public.msgs (chat, from_user, body) values ('timbrature', '00000000-0000-4000-8000-000000000001', 'entrata del titolare');
 do $$ begin

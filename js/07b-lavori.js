@@ -105,6 +105,15 @@ const sqDo=(w,a)=>!w.grp&&(w.sq||[]).length?ptpWork.azione(w.id,a).catch(err):nu
 function sqAddModal(w){const sel=[],box=E('div',{}),ok=E('button',{class:'btn'},'Aggiungi'),draw=()=>{box.replaceChildren(sqPick(sel,draw,w.sq)||E('p',{class:'mu'},'Non ci sono altri colleghi da aggiungere.'));ok.disabled=!sel.length};
  ok.onclick=async()=>{ok.disabled=true;const a=await sqAdd(w.id,sel.slice());close();if(a.length)toast('👥 '+sqNames(a)+(a.length>1?' lavorano':' lavora')+' con te da adesso')};
  modal('➕ Aggiungi collega',E('div',{},E('p',{class:'mu'},'Le sue ore partono da adesso. Pausa e Ferma che premi tu valgono anche per lui.'),box),[cancel(),ok]);draw()}
+/* 🎫 ticket scelto a lavoro già iniziato: si collega a te e ai colleghi, con le ore già fatte */
+function wTixModal(w){const has=wTix(w),sel=[],box=E('div',{}),ok=E('button',{class:'btn'},'Collega'),sq=w.sq||[];let all=false;
+ const mine=()=>(w.rsl?tixFor(w.fin||'',w.rsl):tixFor(w.cli,'')).filter(t=>!has.includes(t.id)),
+  draw=()=>{const L=all?tOpen().filter(t=>!has.includes(t.id)).sort(tSort):mine(),tg=id=>{const i=sel.indexOf(id);if(i<0)sel.push(id);else sel.splice(i,1);draw()};
+   box.replaceChildren(L.length?E('div',{class:'htk'},...L.map(t=>E('button',{type:'button',class:sel.includes(t.id)?'on':'','aria-pressed':String(sel.includes(t.id)),onclick:()=>tg(t.id)},(sel.includes(t.id)?'✓ ':'')+(all&&t.cliente?.nome?t.cliente.nome+' · ':'')+t.title)))
+     :E('p',{class:'mu'},all?'Non ci sono altri ticket aperti.':'Nessun ticket aperto per '+(w.rsl?(w.fin||w.rsl):w.cli)+'.'),
+    all?null:E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>{all=true;draw()}},'🔎 Mostra tutti i ticket aperti')));ok.disabled=!sel.length};
+ ok.onclick=async()=>{ok.disabled=true;try{await ptpWork.ticket(w.id,sel.slice());close();toast('🎫 Ticket collegato'+(sq.length?' anche per '+sqNames(sq):'')+' · ore già fatte comprese ✅')}catch(e){ok.disabled=false;err(e)}};
+ modal('🎫 Scegli il ticket',E('div',{},E('p',{class:'mu'},'Il lavoro fatto finora ('+fmtMin(wMin(w))+') conta anche sul ticket'+(sq.length?', per te e per '+sqNames(sq):'')+'.'),box),[cancel(),ok]);draw()}
 /* ✏️ Modifica l'ora di inizio: per quando ci si dimentica di premere «Inizia lavoro» */
 function wStartEdit(w){const s=w.start||w.t0,inp=E('input',{type:'time',value:hm(new Date(s)),step:60}),ok=E('button',{class:'btn'},'Salva'),sq=w.grp?[]:(w.sq||[]);
  ok.onclick=async()=>{const[h,m]=(inp.value||'').split(':').map(Number);if(isNaN(h)||isNaN(m))return toast('Scegli l\'ora');
@@ -240,7 +249,8 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
 function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
  return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu hst'},'Inizio '+hmOf(w.start||w.t0),' ',E('button',{type:'button',class:'btn gh sm',onclick:()=>wStartEdit(w)},'✏️ Modifica inizio'))),
   E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
-  E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null)):[E('div',{class:'wt'},E('div',{class:'wtt'},'Senza ticket'))])),
+  E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null)):[E('div',{class:'wt',role:w.grp?null:'button',onclick:w.grp?null:()=>wTixModal(w)},E('div',{class:'wtt'},'Senza ticket'))])),
+  w.grp?null:E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>wTixModal(w)},ts.length?'🎫 Aggiungi un altro ticket':'🎫 Scegli il ticket')),
   (w.sq||[]).length?E('div',{class:'hsqw'},'👥 Con '+sqNames(w.sq)):w.by?E('div',{class:'hsqw'},'👥 Lavoro iniziato da '+nm(w.by)):null,
   !w.grp&&sqCol().some(k=>!(w.sq||[]).includes(k))?E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>sqAddModal(w)},'➕ Aggiungi collega')):null,
   coList(cos,save),
