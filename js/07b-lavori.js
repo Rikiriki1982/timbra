@@ -90,15 +90,42 @@ function coList(a,save){return a.length?E('div',{class:'pts'},...a.map((c,i)=>E(
 
 /* ---------- lavori ---------- */
 const wTix=w=>w.tixs||(w.tix?[w.tix]:[]);
+/* ---------- lavoro in squadra: i colleghi che lavorano con te (ognuno ha il suo lavoro e il suo cronometro sul ticket) ---------- */
+const sqCol=()=>Object.keys(S.staff||{}).filter(k=>k!==uid&&S.staff[k].active!==false&&S.staff[k].joined!==false).sort((a,b)=>nm(a).localeCompare(nm(b))),
+ sqNames=L=>L.map(nm).join(', ');
+function sqPick(sel,draw,skip){const L=sqCol().filter(k=>!(skip||[]).includes(k));if(!L.length)return null;
+ const tg=k=>{const i=sel.indexOf(k);if(i<0)sel.push(k);else sel.splice(i,1);draw()};
+ return E('div',{class:'hsq'},E('span',{class:'hlab'},'👥 Chi lavora con te?'+(sel.length?' · '+sel.length+(sel.length>1?' colleghi':' collega'):' · tocca i colleghi')),
+  E('div',{class:'htk'},...L.map(k=>E('button',{type:'button',class:sel.includes(k)?'on':'','aria-pressed':String(sel.includes(k)),onclick:()=>tg(k)},(sel.includes(k)?'✓ ':'')+nm(k)))))}
+/* aggiunge i colleghi al lavoro (il database crea il loro lavoro, li assegna al ticket e accende il loro cronometro) */
+async function sqAdd(wid,L){try{const r=await ptpWork.squadra(wid,L)||{},b=r.busy||[];
+  if(b.length)setTimeout(()=>toast(sqNames(b)+(b.length>1?' hanno':' ha')+' già un lavoro in corso: non '+(b.length>1?'aggiunti':'aggiunto')),2500);return r.added||[]}
+ catch(e){err(e);return[]}}
+const sqDo=(w,a)=>!w.grp&&(w.sq||[]).length?ptpWork.azione(w.id,a).catch(err):null;
+function sqAddModal(w){const sel=[],box=E('div',{}),ok=E('button',{class:'btn'},'Aggiungi'),draw=()=>{box.replaceChildren(sqPick(sel,draw,w.sq)||E('p',{class:'mu'},'Non ci sono altri colleghi da aggiungere.'));ok.disabled=!sel.length};
+ ok.onclick=async()=>{ok.disabled=true;const a=await sqAdd(w.id,sel.slice());close();if(a.length)toast('👥 '+sqNames(a)+(a.length>1?' lavorano':' lavora')+' con te da adesso')};
+ modal('➕ Aggiungi collega',E('div',{},E('p',{class:'mu'},'Le sue ore partono da adesso. Pausa e Ferma che premi tu valgono anche per lui.'),box),[cancel(),ok]);draw()}
+/* ✏️ Modifica l'ora di inizio: per quando ci si dimentica di premere «Inizia lavoro» */
+function wStartEdit(w){const s=w.start||w.t0,inp=E('input',{type:'time',value:hm(new Date(s)),step:60}),ok=E('button',{class:'btn'},'Salva'),sq=w.grp?[]:(w.sq||[]);
+ ok.onclick=async()=>{const[h,m]=(inp.value||'').split(':').map(Number);if(isNaN(h)||isNaN(m))return toast('Scegli l\'ora');
+  const d=new Date(s);d.setHours(h,m,0,0);const v=d.getTime();if(v>Date.now())return toast('L\'ora di inizio non può essere nel futuro');
+  ok.disabled=true;try{await ptpWork.inizio(w.id,v);close();toast('Inizio alle '+inp.value+(sq.length?' anche per '+sqNames(sq):'')+' ✅')}catch(e){ok.disabled=false;err(e)}};
+ modal('✏️ Modifica inizio',E('div',{},E('p',{class:'mu'},'Ti eri dimenticato di premere «Inizia lavoro»? Scegli l\'ora in cui hai cominciato davvero: il cronometro e le ore sul ticket si aggiustano da soli'+(sq.length?', anche per '+sqNames(sq):'')+'.'),fld('Ora di inizio',inp)),[cancel(),ok])}
 async function workStart(st){if(wBusy)return;if(st.who==null)return toast('Scegli il cliente');wBusy=true;try{
+ const sq=(st.sq||[]).filter(k=>S.staff[k]);
  const ts=st.tx.map(i=>S.tix[i]).filter(Boolean);let cos=st.cos.slice();
  if(gpsOn()&&!cos.length){const g=await gpsGet();if(g)cos=[{...g,at:Date.now(),nt:''}];else toast('Posizione non disponibile: il lavoro parte lo stesso')}
  const doc={uid,date:today(),t0:Date.now(),...(st.rsl?{rsl:st.rsl,fin:st.who}:{cli:st.who}),...(ts.length?{tix:ts[0].id,tixT:ts.map(t=>t.title).join(' + '),...(ts.length>1?{tixs:ts.map(t=>t.id)}:{})}:{}),...(cos.length?{cos}:{}),do:'start'};
- if(!await run(db.collection('work').add(doc)))return;
- for(const t of ts)await tixClk(t,'start');S.hs=null;toast(gpsOn()&&cos.length&&!st.cos.length?'Lavoro iniziato · coordinate segnate 📍':'Lavoro iniziato')}finally{wBusy=false}}
-const workDo=(w,a)=>{run(db.doc('work/'+w.id).update({do:a}));wTix(w).forEach(i=>tixClk(S.tix[i],a==='resume'?'start':'pause'))};
+ let ref;try{ref=await db.collection('work').add(doc)}catch(e){err(e);return}
+ for(const t of ts)await tixClk(t,'start');const ad=sq.length?await sqAdd(ref.id,sq):[];S.hs=null;
+ toast('Lavoro iniziato'+(ad.length?' · con '+sqNames(ad):'')+(gpsOn()&&cos.length&&!st.cos.length?' · coordinate segnate 📍':''))}finally{wBusy=false}}
+const workDo=(w,a)=>{run(db.doc('work/'+w.id).update({do:a}).then(()=>sqDo(w,a)));wTix(w).forEach(i=>tixClk(S.tix[i],a==='resume'?'start':'pause'))};
+/* Ferma di un collega messo in squadra: si ferma solo lui; ticket e materiale li gestisce chi ha iniziato */
+function workStopSq(w){const ok=E('button',{class:'btn er'},'⏹ Ferma il mio lavoro');
+ ok.onclick=async()=>{ok.disabled=true;close();if(!await run(db.doc('work/'+w.id).update({do:'stop'})))return;for(const i of wTix(w))await tixClk(S.tix[i],'pause');toast('Il tuo lavoro è fermo ✅')};
+ modal('Fermi il tuo lavoro?',E('p',{},'Si ferma solo il tuo cronometro. Chiusura del ticket e materiale li gestisce '+nm(w.by)+' quando ferma il lavoro.'),[cancel(),ok])}
 /* Ferma: per ogni ticket «chiudi o resta aperto» e poi «hai usato materiale?» (domande obbligatorie) */
-function workStop(w){const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),a={t:{},m:null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
+function workStop(w){if(w.grp)return workStopSq(w);const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),a={t:{},m:null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
  mat=E('textarea',{rows:3,placeholder:'Es. 2 cavi di rete 5 m, 1 access point'}),
  ch=(on,fn,l)=>E('button',{type:'button',class:on?'on':'',onclick:()=>{fn();draw()}},l);
  function draw(){body.replaceChildren(
@@ -108,6 +135,7 @@ function workStop(w){const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),a={t:{},m
  ok.onclick=async()=>{const txt=mat.value.trim();if(a.m==='si'&&!txt)return toast('Scrivi il materiale usato');ok.disabled=true;
   const used=a.m==='si',min=Math.max(1,wMin(w)),nc=ts.filter(t=>a.t[t.id]==='close'),mt=nc[0]||ts[0];close();
   if(!await run(db.doc('work/'+w.id).update({do:'stop',mat:used?{used:true,txt}:{used:false},...(ts.length?{tixDone:a.t[ts[0].id]==='close'}:{}),...(ts.length>1?{tixDn:Object.fromEntries(ts.map(t=>[t.id,a.t[t.id]==='close']))}:{})})))return;
+  await sqDo(w,'stop');                                                          // si ferma anche la squadra
   // il materiale va su un solo ticket (il primo chiuso, altrimenti il primo): così non si conta due volte
   for(const t of ts)try{const f={...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id},r=f.rep||{},m=[...(r.mat||[]),...(used&&t===mt?[{d:txt}]:[])];
    if(a.t[t.id]==='close')await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),rep:{...r,mat:m,min:Math.max(+r.min||0,clkMin(f),ts.length===1?min:0),...(m.length?{}:{noMat:true}),by:uid,at:Date.now()}});
@@ -160,7 +188,7 @@ const cTyp=c=>c.tipo==='reseller'?'r':c.rsl&&clRsl().some(r=>cliKey(r.nome)===cl
  cRsl=c=>(clRsl().find(r=>cliKey(r.nome)===cliKey(c.rsl))||{}).nome||c.rsl,
  cTix=c=>cTyp(c)==='r'?rslCnt(c.nome):cTyp(c)==='f'?tixFor(c.nome,cRsl(c)).length:tixFor(c.nome).length,
  BDG={r:['b-r','Reseller'],d:['b-d','Diretto'],f:['b-f','Finale']};
-const hsNew=()=>({q:'',rsl:'',who:null,tx:[],cos:[]});
+const hsNew=()=>({q:'',rsl:'',who:null,tx:[],cos:[],sq:[]});
 /* usati di recente: dai miei ultimi lavori */
 function hsRecent(){const out=[],seen=new Set();Object.values(S.work||{}).filter(w=>w.uid===uid).sort((a,b)=>(b.start||b.t0||0)-(a.start||a.t0||0)).forEach(w=>{
  const n=w.rsl?(w.fin||w.rsl):w.cli,c=(CL||[]).find(x=>cliKey(x.nome)===cliKey(n));if(c&&!seen.has(cliKey(n))&&out.length<3){seen.add(cliKey(n));out.push(c)}});return out}
@@ -192,6 +220,7 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
    coList(st.cos,a=>{st.cos=a;draw()}),
    E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c){st.cos=[...st.cos,c];toast('📍 Punto '+st.cos.length+' segnato')}draw()}},'📍 Segna coordinate'+(st.cos.length?' · altro punto':'')),
     E('small',{class:'mu'},gpsOn()?'il primo si segna da solo a «Inizia lavoro»':'solo se ti servono')),
+   sqPick(st.sq||(st.sq=[]),draw),
    E('button',{class:'hgo',onclick:()=>workStart(st)},'▶ Inizia lavoro'));return out}
  const q=st.q.trim(),qi=E('input',{type:'search',id:'hq',class:'hq',autocomplete:'off',enterkeyhint:'done',placeholder:'Scrivi le iniziali… es. Fa, Te, Ho',value:st.q}),res=E('div',{});
  const list=()=>{const q=st.q.trim(),r=[];if(!CL){res.replaceChildren(E('p',{class:'mu'},'⏳ Carico i clienti…'));return}
@@ -209,9 +238,11 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
  qi.addEventListener('input',()=>{st.q=qi.value;list()});list();
  out.push(E('label',{class:'hlab',for:'hq'},'🔍 '+(st.rsl?'Cerca il cliente finale':'Cerca cliente o reseller')),qi,res);return out}
 function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
- return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu'},'Inizio '+hmOf(w.start||w.t0))),
+ return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu hst'},'Inizio '+hmOf(w.start||w.t0),' ',E('button',{type:'button',class:'btn gh sm',onclick:()=>wStartEdit(w)},'✏️ Modifica inizio'))),
   E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
   E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null)):[E('div',{class:'wt'},E('div',{class:'wtt'},'Senza ticket'))])),
+  (w.sq||[]).length?E('div',{class:'hsqw'},'👥 Con '+sqNames(w.sq)):w.by?E('div',{class:'hsqw'},'👥 Lavoro iniziato da '+nm(w.by)):null,
+  !w.grp&&sqCol().some(k=>!(w.sq||[]).includes(k))?E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>sqAddModal(w)},'➕ Aggiungi collega')):null,
   coList(cos,save),
   E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c&&await save([...cos,c]))toast('📍 Punto '+(cos.length+1)+' segnato');e.target.disabled=false}},'📍 Segna coordinate'+(cos.length?' · nuovo punto':''))),
   E('div',{class:'crono',id:'wcrono'},clkHms(wMs(w))),

@@ -322,7 +322,9 @@ language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
   if tg_op = 'DELETE' then c := old.coll; else c := new.coll; end if;
-  if auth.uid() is null or coalesce(public.my_role(), '') <> 'user' or c not in ('reqs','tix') then
+  -- lavoro in squadra: le funzioni lavoro_squadra / lavoro_azione / lavoro_inizio (controllate) aggiornano i ticket dei colleghi
+  if auth.uid() is null or coalesce(public.my_role(), '') <> 'user' or c not in ('reqs','tix')
+     or current_setting('timbra.sq', true) = '1' then
     if tg_op = 'DELETE' then return old; end if;
     return new;
   end if;
@@ -447,10 +449,11 @@ declare
   me text := auth.uid()::text;
   t bigint := floor(extract(epoch from now()) * 1000);
   c jsonb := '{}'::jsonb;
-  m jsonb; k text;
+  m jsonb; k text; x jsonb; v bigint;
+  w jsonb := case when current_setting('timbra.sq', true) = '1' and jsonb_typeof(new.data->'clk_who') = 'object' then new.data->'clk_who' end;
 begin
   if new.coll <> 'tix' then return new; end if;
-  new.data := new.data - 'clk_do';
+  new.data := new.data - 'clk_do' - 'clk_who';
   if me is null then return new; end if;                             -- pannello Supabase: nessun controllo
   if tg_op = 'UPDATE' and jsonb_typeof(old.data->'clk') = 'object' then c := old.data->'clk'; end if;
   if a in ('start', 'pause', 'stop') then
@@ -460,6 +463,27 @@ begin
     if a = 'start' then m := m || jsonb_build_object('on', t); end if;
     if a = 'stop' then m := m || '{"end": true}'::jsonb; end if;
     c := c || jsonb_build_object(me, m);
+  end if;
+  -- lavoro in squadra: clk_who = {utente: {a: start|pause|stop}} oppure {a: shift, dt: millisecondi} (inizio spostato)
+  if w is not null then
+    for k, x in select key, value from jsonb_each(w) loop
+      m := c->k;
+      if x->>'a' = 'shift' then
+        if m is not null and not (m ? 'end') then
+          v := coalesce((m->>'ms')::bigint, 0) + coalesce((x->>'dt')::bigint, 0);
+          v := case when m ? 'on' then greatest(v, -greatest(t - (m->>'on')::bigint, 0)) else greatest(v, 0) end;
+          c := c || jsonb_build_object(k, m || jsonb_build_object('ms', v));
+        end if;
+      elsif x->>'a' in ('start', 'pause', 'stop') then
+        if (x->>'a' = 'start') = coalesce(m ? 'on', false) then continue; end if;   -- già acceso / già fermo
+        m := coalesce(m, '{}'::jsonb);
+        m := jsonb_build_object('ms', coalesce((m->>'ms')::bigint, 0)
+               + case when m ? 'on' then greatest(t - (m->>'on')::bigint, 0) else 0 end);
+        if x->>'a' = 'start' then m := m || jsonb_build_object('on', t); end if;
+        if x->>'a' = 'stop' then m := m || '{"end": true}'::jsonb; end if;
+        c := c || jsonb_build_object(k, m);
+      end if;
+    end loop;
   end if;
   if tg_op = 'UPDATE' and new.data->>'status' = 'Fatto' and coalesce(old.data->>'status', '') <> 'Fatto' then
     for k in select jsonb_object_keys(c) loop
@@ -503,10 +527,11 @@ declare
   a text := new.data->>'do';
   t bigint := floor(extract(epoch from now()) * 1000);
   o jsonb := '{}'::jsonb;
-  ms bigint;
+  ms bigint; v bigint; d0 bigint; dt bigint;
 begin
   if new.coll <> 'work' then return new; end if;
-  new.data := new.data - 'do';
+  if a = 'inizio' then begin v := (new.data->>'inizio')::bigint; exception when others then v := null; end; end if;
+  new.data := new.data - 'do' - 'inizio';
   if auth.uid() is null then return new; end if;                     -- pannello Supabase / ripristino: nessun controllo
   if tg_op = 'UPDATE' then o := old.data; end if;
   if coalesce(public.my_role(), '') = 'user' or a is not null then
@@ -522,6 +547,19 @@ begin
     new.data := new.data || jsonb_build_object('on', t);
   elsif a = 'stop' and not (new.data ? 'end') then
     new.data := (new.data - 'on') || jsonb_build_object('ms', ms + case when new.data ? 'on' then greatest(t - (new.data->>'on')::bigint, 0) else 0 end, 'end', t);
+  elsif a = 'inizio' and tg_op = 'UPDATE' and new.data ? 'start' and not (new.data ? 'end') then
+    -- «✏️ Modifica» l'inizio (ti eri dimenticato di premere Inizia): solo un'ora del giorno del lavoro e non nel futuro
+    d0 := floor(extract(epoch from (coalesce(nullif(new.data->>'date', ''), to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'))::date::timestamp
+            at time zone 'Europe/Rome')) * 1000);
+    if v is null or v > t or v < d0 then raise exception 'Ora di inizio non valida: deve essere del giorno del lavoro e non nel futuro'; end if;
+    dt := (new.data->>'start')::bigint - v;
+    if new.data ? 'on' and ms = 0 and new.data->>'on' = new.data->>'start' then
+      new.data := new.data || jsonb_build_object('start', v, 'on', v);
+    elsif ms + dt >= 0 then
+      new.data := new.data || jsonb_build_object('start', v, 'ms', ms + dt);
+    else
+      raise exception 'Ora di inizio troppo tarda: c''è già stata una pausa';
+    end if;
   end if;
   if tg_op = 'INSERT' and not (new.data ? 'start') then
     raise exception 'Un lavoro si inizia solo con «Inizia lavoro»';
@@ -530,6 +568,124 @@ begin
 end $$;
 drop trigger if exists docs_work_clock on public.docs;
 create trigger docs_work_clock before insert or update on public.docs for each row execute function public.work_clock();
+
+-- 6d) LAVORO IN SQUADRA (più tecnici sullo stesso lavoro)
+-- Cosa fa:
+--  Chi preme «Inizia lavoro» sceglie anche i colleghi che lavorano con lui («👥 Chi lavora con te?»).
+--  Ogni collega riceve il SUO lavoro (stesso cliente e ticket, grp = lavoro di chi l'ha iniziato, by = chi l'ha iniziato)
+--  e il suo cronometro sul ticket, così si sa quante persone e quante ore ci sono state. Se non era assegnato al ticket
+--  viene aggiunto. Pausa / Riprendi / Ferma di chi ha iniziato valgono per tutta la squadra; ognuno può fermarsi prima.
+--  Il lavoro di chi ha iniziato ricorda i colleghi in sq = [utenti].
+create or replace function public.work_tixs(w jsonb) returns setof text
+language sql immutable as $$
+  select jsonb_array_elements_text(case when jsonb_typeof(w->'tixs') = 'array' then w->'tixs'
+                                        when coalesce(w->>'tix', '') <> '' then jsonb_build_array(w->>'tix') else '[]'::jsonb end)
+$$;
+
+create or replace function public.lavoro_squadra(p_work text, p_uids uuid[])
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me text := auth.uid()::text;
+  t bigint := floor(extract(epoch from now()) * 1000);
+  w jsonb; u uuid; tid text; nid text;
+  ok jsonb := '[]'::jsonb; busy jsonb := '[]'::jsonb;
+begin
+  if public.my_role() is null then raise exception 'Accesso negato'; end if;
+  select data into w from public.docs where coll = 'work' and id = p_work for update;
+  if w is null or w->>'uid' is distinct from me then raise exception 'Lavoro non trovato'; end if;
+  if w ? 'end' then raise exception 'Il lavoro è già finito'; end if;
+  if w ? 'grp' then raise exception 'I colleghi li aggiunge chi ha iniziato il lavoro'; end if;
+  perform set_config('timbra.sq', '1', true);
+  foreach u in array coalesce(p_uids, '{}'::uuid[]) loop
+    if u::text = me or ok ? u::text or coalesce(w->'sq' ? u::text, false) then continue; end if;
+    if not exists (select 1 from public.profiles p where p.id = u and p.active and p.joined) then continue; end if;
+    if exists (select 1 from public.docs d where d.coll = 'work' and d.data->>'uid' = u::text and not d.data ? 'end') then
+      busy := busy || to_jsonb(u::text); continue;                    -- ha già un lavoro in corso: non lo tocchiamo
+    end if;
+    nid := gen_random_uuid()::text;
+    insert into public.docs (coll, id, data) values ('work', nid, jsonb_strip_nulls(jsonb_build_object(
+      'uid', u::text, 'date', to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'), 't0', t,
+      'cli', w->'cli', 'rsl', w->'rsl', 'fin', w->'fin', 'tix', w->'tix', 'tixs', w->'tixs', 'tixT', w->'tixT',
+      'grp', p_work, 'by', me, 'do', 'start')));
+    if not w ? 'on' then                                               -- chi ha iniziato è in pausa: anche il collega
+      update public.docs set data = data || '{"do":"pause"}'::jsonb where coll = 'work' and id = nid;
+    end if;
+    for tid in select public.work_tixs(w) loop
+      update public.docs set data = jsonb_set(data, '{assignees}',
+          case when jsonb_typeof(data->'assignees') <> 'array' then jsonb_build_array(u::text)
+               when data->'assignees' ? u::text then data->'assignees' else data->'assignees' || to_jsonb(u::text) end)
+        || case when w ? 'on' then jsonb_build_object('clk_who', jsonb_build_object(u::text, '{"a":"start"}'::jsonb)) else '{}'::jsonb end
+       where coll = 'tix' and id = tid and coalesce(data->>'status', '') <> 'Fatto';
+    end loop;
+    ok := ok || to_jsonb(u::text);
+  end loop;
+  if jsonb_array_length(ok) > 0 then
+    update public.docs set data = data || jsonb_build_object('sq',
+        case when jsonb_typeof(data->'sq') = 'array' then data->'sq' else '[]'::jsonb end || ok)
+     where coll = 'work' and id = p_work;
+  end if;
+  return jsonb_build_object('added', ok, 'busy', busy);
+end $$;
+revoke all on function public.lavoro_squadra(text, uuid[]) from public, anon;
+grant execute on function public.lavoro_squadra(text, uuid[]) to authenticated;
+
+-- Pausa / Riprendi / Ferma di chi ha iniziato: vale anche per i colleghi ancora al lavoro (e per i loro cronometri sul ticket)
+create or replace function public.lavoro_azione(p_work text, p_do text)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare me text := auth.uid()::text; w jsonb; r record; tid text; n int := 0;
+begin
+  if public.my_role() is null then raise exception 'Accesso negato'; end if;
+  if p_do not in ('pause', 'resume', 'stop') then raise exception 'Azione non valida'; end if;
+  select data into w from public.docs where coll = 'work' and id = p_work;
+  if w is null or w->>'uid' is distinct from me then raise exception 'Lavoro non trovato'; end if;
+  perform set_config('timbra.sq', '1', true);
+  for r in select id, data from public.docs where coll = 'work' and data->>'grp' = p_work and not data ? 'end' loop
+    if (p_do = 'pause' and not r.data ? 'on') or (p_do = 'resume' and r.data ? 'on') then continue; end if;
+    update public.docs set data = data || jsonb_build_object('do', p_do) where coll = 'work' and id = r.id;
+    for tid in select public.work_tixs(r.data) loop
+      update public.docs set data = data || jsonb_build_object('clk_who', jsonb_build_object(r.data->>'uid',
+          jsonb_build_object('a', case when p_do = 'resume' then 'start' else 'pause' end)))
+       where coll = 'tix' and id = tid;
+    end loop;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.lavoro_azione(text, text) from public, anon;
+grant execute on function public.lavoro_azione(text, text) to authenticated;
+
+-- «✏️ Modifica» l'ora di inizio (ci si era dimenticati di premere Inizia): sposta l'inizio del lavoro e aggiunge
+-- (o toglie) lo stesso tempo ai cronometri del ticket. Vale anche per i colleghi partiti insieme (entro 2 minuti).
+create or replace function public.lavoro_inizio(p_work text, p_ms bigint)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare me text := auth.uid()::text; w jsonb; s0 bigint; r record; tid text; dt bigint; n int := 0;
+begin
+  if public.my_role() is null then raise exception 'Accesso negato'; end if;
+  select data into w from public.docs where coll = 'work' and id = p_work for update;
+  if w is null or w->>'uid' is distinct from me then raise exception 'Lavoro non trovato'; end if;
+  if w ? 'end' then raise exception 'Il lavoro è già finito'; end if;
+  s0 := (w->>'start')::bigint;
+  perform set_config('timbra.sq', '1', true);
+  for r in select id, data from public.docs where coll = 'work' and (id = p_work or (data->>'grp' = p_work and not data ? 'end'
+             and abs(coalesce((data->>'start')::bigint, 0) - s0) <= 120000)) loop
+    update public.docs set data = data || jsonb_build_object('do', 'inizio', 'inizio', p_ms) where coll = 'work' and id = r.id;
+    select (r.data->>'start')::bigint - (data->>'start')::bigint into dt from public.docs where coll = 'work' and id = r.id;
+    if coalesce(dt, 0) <> 0 then
+      for tid in select public.work_tixs(r.data) loop
+        update public.docs set data = data || jsonb_build_object('clk_who', jsonb_build_object(r.data->>'uid',
+            jsonb_build_object('a', 'shift', 'dt', dt)))
+         where coll = 'tix' and id = tid and coalesce(data->>'status', '') <> 'Fatto';
+      end loop;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.lavoro_inizio(text, bigint) from public, anon;
+grant execute on function public.lavoro_inizio(text, bigint) to authenticated;
 
 -- nomi dei clienti per le tendine della Home e dei ticket: tutti gli utenti vedono solo nome, tipo e reseller
 -- (niente indirizzi, partite IVA o contatti, che restano a Proprietario e Admin)

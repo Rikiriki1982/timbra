@@ -377,6 +377,53 @@ do $$ begin
 end $$;
 reset role;
 
+-- lavoro in squadra: Mario inizia con Luca sul ticket «Rete»; Luca ha il suo lavoro e il suo cronometro;
+-- l'inizio si può correggere (anche per Luca) e Pausa / Ferma di Mario valgono per Luca
+do $$ begin perform set_config('request.jwt.claim.sub', '', false); end $$;
+insert into auth.users (id, email, raw_user_meta_data, invited_at) values ('00000000-0000-4000-8000-000000000004', 'luca@prova.it', '{"name":"Luca"}', now());
+update auth.users set last_sign_in_at = now() where email = 'luca@prova.it';
+insert into public.docs (coll, id, data) values ('tix', 'tq', '{"uid":"00000000-0000-4000-8000-000000000001","title":"Rete","status":"Fare","assignees":["00000000-0000-4000-8000-000000000002"]}');
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+insert into public.docs (coll, id, data) values ('work', 'ws', jsonb_build_object('uid', '00000000-0000-4000-8000-000000000002',
+  'date', to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'tix', 'tq', 'tixT', 'Rete', 'do', 'start'));
+update public.docs set data = data || '{"clk_do":"start","clk_who":{"00000000-0000-4000-8000-000000000004":{"a":"start"}}}' where coll = 'tix' and id = 'tq';
+do $$ declare r jsonb; begin
+  assert not (select data->'clk' ? '00000000-0000-4000-8000-000000000004' from public.docs where coll = 'tix' and id = 'tq'), 'clk_who scritto a mano non deve valere';
+  r := public.lavoro_squadra('ws', array['00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002']::uuid[]);
+  assert r->'added' = '["00000000-0000-4000-8000-000000000004"]'::jsonb, 'si aggiunge solo Luca (non sé stessi né chi non è mai entrato): ' || r::text;
+  begin perform public.lavoro_inizio('ws', floor(extract(epoch from now()) * 1000)::bigint + 3600000); assert false, 'inizio nel futuro non ammesso';
+  exception when raise_exception then null; end;
+  perform public.lavoro_inizio('ws', (select (data->>'start')::bigint from public.docs where coll = 'work' and id = 'ws') - 1800000);
+end $$;
+reset role;
+do $$ declare l jsonb := (select data from public.docs where coll = 'work' and data->>'grp' = 'ws'); m jsonb := (select data from public.docs where coll = 'work' and id = 'ws');
+  t jsonb := (select data from public.docs where coll = 'tix' and id = 'tq'); begin
+  assert l->>'uid' = '00000000-0000-4000-8000-000000000004' and l->>'by' = '00000000-0000-4000-8000-000000000002' and l->>'tix' = 'tq' and l ? 'on', 'Luca deve avere il suo lavoro in corso: ' || coalesce(l::text, 'nessuno');
+  assert m->'sq' = '["00000000-0000-4000-8000-000000000004"]'::jsonb, 'il lavoro di Mario ricorda la squadra';
+  assert t->'assignees' ? '00000000-0000-4000-8000-000000000004' and t->'clk'->'00000000-0000-4000-8000-000000000004' ? 'on', 'Luca assegnato al ticket con il cronometro acceso';
+  assert l->>'start' = m->>'start' and (m->>'start')::bigint < floor(extract(epoch from now()) * 1000) - 1790000, 'inizio spostato di mezz''ora per Mario e Luca';
+  assert (t->'clk'->'00000000-0000-4000-8000-000000000004'->>'ms')::bigint between 1790000 and 1810000
+     and (t->'clk'->'00000000-0000-4000-8000-000000000002'->>'ms')::bigint between 1790000 and 1810000, 'mezz''ora in più sul cronometro del ticket di entrambi: ' || (t->'clk')::text;
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+do $$ begin assert public.lavoro_azione('ws', 'pause') = 1, 'la pausa di Mario ferma anche Luca'; end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000004', false); end $$;
+do $$ begin
+  assert (select count(*) from public.docs where coll = 'tix' and id = 'tq') = 1, 'Luca ora vede il ticket';
+  begin perform public.lavoro_squadra('ws', array['00000000-0000-4000-8000-000000000001']::uuid[]); assert false, 'Luca non aggiunge colleghi al lavoro di Mario';
+  exception when raise_exception then null; end;
+end $$;
+update public.docs set data = data || '{"do":"stop"}' where coll = 'work' and data->>'grp' = 'ws';
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+do $$ begin assert public.lavoro_azione('ws', 'stop') = 0, 'Luca si era già fermato da solo'; end $$;
+reset role;
+do $$ declare l jsonb := (select data from public.docs where coll = 'work' and data->>'grp' = 'ws'); c jsonb := (select data->'clk'->'00000000-0000-4000-8000-000000000004' from public.docs where coll = 'tix' and id = 'tq'); begin
+  assert l ? 'end' and not l ? 'on' and (l->>'ms')::bigint >= 1800000, 'Luca fermo con almeno mezz''ora: ' || l::text;
+  assert not c ? 'on', 'cronometro di Luca sul ticket in pausa';
+end $$;
+
 -- messaggi: chat «Timbrature» (avvisi automatici, nessuno ci scrive) e chat «Interna» (tutti)
 insert into public.msgs (chat, from_user, body) values ('timbrature', '00000000-0000-4000-8000-000000000001', 'entrata del titolare');
 do $$ begin
