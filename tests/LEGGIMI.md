@@ -35,7 +35,8 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - completamento del ticket con materiale usato (dal listino, con seriali), ore di lavoro e link alla pagina OneNote;
   il ticket creato da un preventivo nasce con il materiale del preventivo
 - rapporto di intervento in PDF alla chiusura del ticket (senza prezzi, con cliente, materiale e seriali), da scaricare o mandare al cliente
-- ticket scaduti: notifica a fine giornata, riquadro all'apertura con ripianifica al giorno lavorativo successivo (salta i festivi), altra data, cancella, «più tardi»; l'assegnato può cambiare solo la data
+- ticket scaduti: notifica a fine giornata, riquadro all'apertura con «Continua il…» al giorno lavorativo successivo (salta i festivi), «Un giorno in più», altra data, cancella, «più tardi»; l'assegnato può cambiare solo la data
+- ticket lavorato ma non chiuso: scade solo dopo l'ultimo giorno, resta nel calendario nei giorni in cui ci si è lavorato («🛠 lavorato questo giorno»); se allungandolo si accavalla con altri ticket l'app chiede se spostare gli altri dopo o tenerli tutti
 - foto dei ticket su Google Drive (script di Google finto): collegamento del Proprietario, il tecnico aggiunge ed elimina foto, nel database resta solo l'elenco; senza internet restano in attesa e partono al ritorno della rete
 - pagina «💬 Messaggi»: pulsante con i messaggi nuovi, chat «Timbrature» (solo avvisi, filtro per persona per il titolare) e «Chat interna» separate; nel database chi vede cosa e chi può scrivere
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro

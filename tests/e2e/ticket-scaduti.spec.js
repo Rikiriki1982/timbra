@@ -1,4 +1,4 @@
-// Ticket scaduti: all'apertura l'app chiede cosa fare (ripianifica al giorno lavorativo successivo, altra data, fatto, modifica, cancella)
+// Ticket scaduti: all'apertura l'app chiede cosa fare (continua il giorno lavorativo successivo, un giorno in più, altra data, fatto, modifica, cancella)
 const {test,expect,seed,ADMIN,EMP}=require('./fixture');
 
 // senza timbrature: qui non interessano le giornate mancanti
@@ -24,7 +24,7 @@ test.describe('dipendente assegnato',()=>{
     await expect(md).not.toContainText('Più avanti');
     // l'assegnato non può modificare né cancellare un ticket di altri, ma può ripianificarlo
     await expect(md.getByRole('button',{name:'🗑 Cancella'})).toHaveCount(0);
-    await md.getByRole('button',{name:/Ripianifica a lun 07/}).first().click();
+    await md.getByRole('button',{name:/Continua il lun 07/}).first().click();
     await expect.poll(async()=>(await tix('t2')).due).toBe('2026-12-07');
     await expect(md.locator('h3')).toHaveText('⏰ Ticket scaduto');
     await md.getByRole('button',{name:'🗓 Scegli la data'}).click();
@@ -65,7 +65,7 @@ test.describe('titolare',()=>{
     await expect(md.locator('h3')).toHaveText('⏰ Ticket scaduto');
     await expect(md).toContainText('Caldaia in blocco');
     // martedì 8 dicembre è festivo (Immacolata): si propone mercoledì 9
-    await expect(md.getByRole('button',{name:/Ripianifica a mer 09/})).toBeVisible();
+    await expect(md.getByRole('button',{name:/Continua il mer 09/})).toBeVisible();
     await md.getByRole('button',{name:'🗑 Cancella'}).click();
     await page.locator('.md').getByRole('button',{name:'Cancella'}).click();
     await expect.poll(async()=>(await page.fakeDb()).tables.docs.some(d=>d.id==='t1')).toBe(false);
