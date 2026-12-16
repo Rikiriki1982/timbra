@@ -76,13 +76,13 @@ test.describe('titolare',()=>{
 test.describe('dipendente assegnato',()=>{
   test.use({db:noPunch(seed({as:EMP,docs:[...base,tx('t2','Impianto allarme','2026-12-11',{dal:'2026-12-10',dur:480})]}))});
 
-  test('lavoro non finito: «Estendi» aggiunge giorni, il primo giorno resta',async({page})=>{
+  test('lavoro non finito: «Un giorno in più» aggiunge giorni, il primo giorno resta',async({page})=>{
     await page.clock.install({time:new Date('2026-12-14T10:00:00+01:00')});       // lunedì: scaduto venerdì 11
     await page.goto('/');
     const md=page.locator('.md');
     await expect(md.locator('h3')).toHaveText('⏰ Ticket scaduto');
     await expect(md).toContainText('gio 10/12 → ven 11/12 · 2 giorni');
-    await md.getByRole('button',{name:/Estendi fino a lun 14/}).click();
+    await md.getByRole('button',{name:/Un giorno in più · fino a lun 14/}).click();
     await expect.poll(async()=>(await tix(page,'t2')).due).toBe('2026-12-14');
     expect((await tix(page,'t2')).dal).toBe('2026-12-10');
     await expect(page.locator('#ov')).toHaveCount(0);

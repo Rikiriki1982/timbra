@@ -12,8 +12,14 @@ const fmtR=(t,tm)=>!t.due?'':(tMulti(t)?fmtD(t.dal)+' → '+fmtD(t.due)+' · '+t
  durT=t=>tMulti(t)?((+t.dur||60)>=480?' · 8 ore al giorno':''):'';
 const tSort=(a,b)=>((tStart(a)||'9')+(a.time||'99:99')).localeCompare((tStart(b)||'9')+(b.time||'99:99'))||PRK.indexOf(a.prio||'normale')-PRK.indexOf(b.prio||'normale')||(a.created||0)-(b.created||0);
 let tVis=[];
+/* giorni in cui si è lavorato su un ticket (dai lavori registrati, anche per i ticket uniti):
+   il ticket non chiuso resta visibile in quei giorni anche se poi viene spostato o esteso */
+let wkC={},wkS=null;
+const wkDays=()=>{if(wkS!==S.work){wkS=S.work;wkC={};Object.values(S.work||{}).forEach(w=>{const d=wDate(w);wTix(w).forEach(i=>{const m=S.tix[i]?.mergedInto;[i,m].filter(Boolean).forEach(k=>(wkC[k]=wkC[k]||new Set()).add(d))})})}return wkC},
+ tWk=(t,d)=>!!wkDays()[t.id]?.has(d),tSee=(t,d)=>tOn(t,d)||tWk(t,d),
+ tWkOnly=(t,d)=>!!d&&!tOn(t,d)&&tWk(t,d);
 function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id);const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),
-  meta=[t.due&&!o.noDate?fmtR(t,1)+durT(t):t.due?(tMulti(t)?'📆 '+fmtR(t)+durT(t):''):'Senza data',a.length?'👤 '+a.join(', '):'',(t.chk||[]).length?'☑ '+chkN(t):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
+  meta=[tWkOnly(t,o.dt)?'🛠 lavorato questo giorno':'',t.due&&!o.noDate?fmtR(t,1)+durT(t):t.due?(tMulti(t)?'📆 '+fmtR(t)+durT(t):''):'Senza data',a.length?'👤 '+a.join(', '):'',(t.chk||[]).length?'☑ '+chkN(t):'',t.audio?'🎤 vocale':'',(t.foto||[]).length?'📷 '+t.foto.length:'',t.status==='Attesa'?'⏸ in attesa':'',t.clk?.[uid]?.on&&t.status!=='Fatto'?'⏱️ lavoro in corso':'',t.status==='Fatto'&&t.doneAt?'completato il '+fmtI(t.doneAt):''].filter(Boolean).join(' · '),ins=(t.created?'Inserito il '+fmtI(t.created):'')+(t.uid!==uid?(t.created?' · ':'')+'da '+nm(t.uid):'');
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixPv(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
@@ -182,29 +188,29 @@ function vTix(){tVis=[];hidePv();const T=today(),sc=S.tv||(S.tv=tvDef()),vis=Obj
  const tabs=E('div',{class:'seg'},[['mese','📆 Agenda'],['oggi','☀️ Giornata'],['sett','🗓 Settimana'],['tutti','📋 Elenco'],['arch','🗄 Archivio ('+arch.length+')']].map(([k,l])=>E('button',{class:'btn sm '+(sc===k?'':'gh'),onclick:()=>{S.tv=k;render()}},l)));
  const nav=(lbl,prev,next,reset)=>E('div',{class:'row sp',style:'margin:8px 0'},E('button',{class:'btn gh sm',onclick:prev},'◀'),E('b',{},lbl),E('div',{class:'row'},reset?E('button',{class:'btn gh sm',onclick:reset},'Oggi'):null,E('button',{class:'btn gh sm',onclick:next},'▶')));
  let body;
- if(sc==='oggi'){const m=mine.filter(t=>t.status!=='Fatto').sort(tSort),dd=S.days[uid+'_'+T],lv=reqsOn(uid,T)[0],od=m.filter(t=>t.due&&t.due<T),td=m.filter(t=>tOn(t,T));
+ if(sc==='oggi'){const m=mine.filter(t=>t.status!=='Fatto').sort(tSort),dd=S.days[uid+'_'+T],lv=reqsOn(uid,T)[0],od=m.filter(t=>t.due&&t.due<T&&!tWk(t,T)),td=m.filter(t=>tSee(t,T));
   body=E('div',{},E('div',{class:'card',style:'margin-top:8px'},E('div',{class:'row sp'},E('b',{},new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})),E('span',{class:'mu'},td.length?td.length+' da fare':'giornata libera')),
     E('div',{class:'mu'},lv?'🏖 '+TL[lv.type]+(lv.status==='pending'?' (in attesa)':''):P('canPunch')?'Entrata '+(dd?.in||'--:--')+' · Uscita '+(dd?.out||'--:--'):'')),
    dayOver(td).length?E('div',{class:'cw bad',style:'margin-top:8px'},E('b',{},'⛔ Possibili accavallamenti oggi'),...dayOver(td).map(([a,b])=>E('div',{},(a.time||'')+' '+a.title+' ↔ '+(b.time||'')+' '+b.title))):null,
-   od.length?sec('⚠️ Scaduti da completare',od,{}):null,sec('📅 Appuntamenti di oggi',td,{tm:1,noDate:1},'Nessun appuntamento oggi 🎉'),
-   sec('📥 Da pianificare (senza data)',m.filter(t=>!t.due),{},'Niente da pianificare.'),sec('⏭ Prossimi',m.filter(t=>t.due>T&&!tOn(t,T)).slice(0,5),{},'Niente in programma.'))}
+   od.length?sec('⚠️ Scaduti da completare',od,{}):null,sec('📅 Appuntamenti di oggi',td,{tm:1,noDate:1,dt:T},'Nessun appuntamento oggi 🎉'),
+   sec('📥 Da pianificare (senza data)',m.filter(t=>!t.due),{},'Niente da pianificare.'),sec('⏭ Prossimi',m.filter(t=>t.due>T&&!tSee(t,T)).slice(0,5),{},'Niente in programma.'))}
  else if(sc==='sett'){const w=S.tw||0,mon=new Date();mon.setHours(12,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+7*w);const d0=ymd(mon),d1=addD(d0,6),fm=x=>new Date(x+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'}),od=w===0?op.filter(t=>t.due&&t.due<d0):[];
   body=E('div',{},nav('Settimana '+fm(d0)+' – '+fm(d1),()=>{S.tw=w-1;render()},()=>{S.tw=w+1;render()},w?()=>{S.tw=0;render()}:null),od.length?sec('⚠️ Scaduti da prima',od,{}):null,
-   ...Array.from({length:7},(_,i)=>{const dt=addD(d0,i),x=op.filter(t=>tOn(t,dt)),ov=dayOver(x).length;return E('div',{style:'margin-top:10px'},E('div',{class:'dh'+(dt===T?' on':'')},E('b',{},fmtD(dt)),E('span',{class:'mu'},(ov?'⛔ ':'')+(x.length?x.length+' ticket':'—'))),x.map(t=>tRow(t,{noDate:1,tm:1})))}))}
+   ...Array.from({length:7},(_,i)=>{const dt=addD(d0,i),x=op.filter(t=>tSee(t,dt)),ov=dayOver(x.filter(t=>tOn(t,dt))).length;return E('div',{style:'margin-top:10px'},E('div',{class:'dh'+(dt===T?' on':'')},E('b',{},fmtD(dt)),E('span',{class:'mu'},(ov?'⛔ ':'')+(x.length?x.length+' ticket':'—'))),x.map(t=>tRow(t,{noDate:1,tm:1,dt})))}))}
  else if(sc==='mese'){const mm=S.tm||0,b=new Date();b.setHours(12,0,0,0);b.setDate(1);b.setMonth(b.getMonth()+mm);const y=b.getFullYear(),mo2=b.getMonth(),n=new Date(y,mo2+1,0).getDate(),first=(new Date(y,mo2,1).getDay()+6)%7,ym=y+'-'+pad(mo2+1),by={};
-  op.forEach(t=>tDays(t).forEach(d=>{if(d.slice(0,7)===ym)(by[d]=by[d]||[]).push(t)}));pvBy=by;if(!S.sd||S.sd.slice(0,7)!==ym)S.sd=mm===0?T:(Object.keys(by).sort()[0]||ym+'-01');
+  op.forEach(t=>[...new Set([...tDays(t),...(wkDays()[t.id]||[])])].forEach(d=>{if(d.slice(0,7)===ym)(by[d]=by[d]||[]).push(t)}));pvBy=by;if(!S.sd||S.sd.slice(0,7)!==ym)S.sd=mm===0?T:(Object.keys(by).sort()[0]||ym+'-01');
   const dc=dt=>dt<T?'late':dt===T?'today':dt<=addD(T,3)?'soon':dt<=addD(T,7)?'week':'far',cells=[...Array(first).fill(null),...Array.from({length:n},(_,i)=>i+1)];
-  const grid=E('div',{class:'mg'+(S.anim?' sl'+S.anim:'')},...['L','M','M','G','V','S','D'].map(x=>E('div',{class:'mh'},x)),...cells.map(c=>{if(!c)return E('div',{});const dt=ym+'-'+pad(c),x=(by[dt]||[]).slice().sort(tSort),cf=x.length&&dayOver(x).length;
+  const grid=E('div',{class:'mg'+(S.anim?' sl'+S.anim:'')},...['L','M','M','G','V','S','D'].map(x=>E('div',{class:'mh'},x)),...cells.map(c=>{if(!c)return E('div',{});const dt=ym+'-'+pad(c),x=(by[dt]||[]).slice().sort(tSort),cf=x.length&&dayOver(x.filter(t=>tOn(t,dt))).length;
    return E('div',{class:'mc'+(x.length?' tr '+dc(dt):'')+(dt===T?' now':'')+(dt===S.sd?' selday':''),'data-d':dt,onclick:()=>{S.sd=dt;render()}},E('div',{class:'dn'},E('span',{},c),cf?E('i',{class:'wr'},'⚠️'):null),
     x.length?E('div',{class:'chips'},...x.slice(0,3).map((t,i)=>E('div',{class:'chip'+(i>1?' c3':''),style:'--pc:'+PR[t.prio||'normale'][1]},E('span',{},t.time||'●'),E('span',{class:'ct'},' '+t.title))),x.length>2?E('div',{class:'more mm'},'+'+(x.length-2)):null,x.length>3?E('div',{class:'more dd'},'+'+(x.length-3)):null):null)}));S.anim=null;
   const cal=E('div',{class:'card cal agc'},grid);wireCal(cal,mm);
-  const items=(by[S.sd]||[]).slice().sort(tSort),ov=dayOver(items),total=Object.values(by).reduce((a,x)=>a+x.length,0);
+  const items=(by[S.sd]||[]).slice().sort(tSort),ov=dayOver(items.filter(t=>tOn(t,S.sd))),total=Object.values(by).reduce((a,x)=>a+x.length,0);
   body=E('div',{class:'tsplit'},E('div',{class:'tleft'},nav(MESI[mo2]+' '+y,()=>{S.tm=mm-1;S.anim='r';render()},()=>{S.tm=mm+1;S.anim='l';render()},mm?()=>{S.tm=0;S.sd=T;S.anim=mm>0?'r':'l';render()}:null),cal,
    E('div',{class:'mu hint',style:'text-align:center;margin:-2px 0 6px'},'Scorri per cambiare mese · tieni premuto un giorno per l\'anteprima')),
    E('div',{class:'tright'},E('div',{class:'card',style:'margin-top:8px'},E('div',{class:'row sp'},E('div',{},E('b',{},longD(S.sd)),E('div',{class:'mu'},items.length?items.length+(items.length===1?' impegno':' impegni'):'Giornata libera')),E('button',{class:'btn sm',onclick:()=>tixModal(null,{due:S.sd})},'+ Aggiungi')),
     ov.length?E('div',{class:'cw bad'},E('b',{},'⛔ Possibili accavallamenti'),...ov.map(([a,c2,who])=>E('div',{},(a.time||'')+' '+a.title+' ↔ '+(c2.time||'')+' '+c2.title+(who.length?' ('+who.join(', ')+')':'')))):null,
-    items.length?items.map(t=>tRow(t,{noDate:1,tm:1})):E('p',{class:'mu'},'Nessun impegno: tocca «+ Aggiungi» per inserirne uno.')),
-   total?E('details',{class:'card',open:matchMedia('(min-width:1000px)').matches},E('summary',{style:'cursor:pointer;font-weight:600'},'📜 Tutti gli impegni di '+MESI[mo2]+' ('+total+')'),...Object.keys(by).sort().map(dt=>E('div',{style:'margin-top:8px'},E('div',{class:'dh'+(dt===T?' on':'')},E('b',{},fmtD(dt)),E('span',{class:'mu'},by[dt].length)),by[dt].map(t=>tRow(t,{noDate:1,tm:1}))))):null,
+    items.length?items.map(t=>tRow(t,{noDate:1,tm:1,dt:S.sd})):E('p',{class:'mu'},'Nessun impegno: tocca «+ Aggiungi» per inserirne uno.')),
+   total?E('details',{class:'card',open:matchMedia('(min-width:1000px)').matches},E('summary',{style:'cursor:pointer;font-weight:600'},'📜 Tutti gli impegni di '+MESI[mo2]+' ('+total+')'),...Object.keys(by).sort().map(dt=>E('div',{style:'margin-top:8px'},E('div',{class:'dh'+(dt===T?' on':'')},E('b',{},fmtD(dt)),E('span',{class:'mu'},by[dt].length)),by[dt].map(t=>tRow(t,{noDate:1,tm:1,dt}))))):null,
    (()=>{const nd=op.filter(t=>!t.due);return nd.length?sec('📥 Da pianificare (senza data)',nd,{}):null})()))}
  else if(sc==='arch')body=E('div',{},E('p',{class:'mu',style:'margin:8px 0'},'I ticket completati si nascondono dall\'agenda e restano qui. Tocca ↩ per riportarne uno tra quelli attivi.'),arch.length?arch.map(t=>tRow(t,{arch:1})):E('div',{class:'card mu'},'Archivio vuoto.'));
  else body=E('div',{},...[['Fare','🔵 Da fare'],['Attesa','🟡 In attesa']].map(([s,lb])=>sec(lb,op.filter(t=>t.status===s))));
@@ -296,7 +302,8 @@ const FAQ=[
 ['Posso assegnare un ticket anche se sono un utente?','Sì: quando crei o modifichi un tuo ticket scegli a chi assegnarlo tra colleghi e gruppi. Chi lo riceve può cambiarne lo stato e, se è scaduto, ripianificarlo.'],
 ['Come metto un lavoro che dura più giorni?','Nel ticket spunta «📆 Dura più giorni» e scegli primo e ultimo giorno: la durata diventa 8 ore al giorno e il ticket compare in ogni giorno di lavoro del tecnico (salta festivi e riposi). Dal tasto «📅 Posticipa al…» puoi anche scegliere «Quanti giorni» con − e +. Se il lavoro non è finito usa «➕ Estendi fino a…»: il primo giorno resta, si aggiungono i giorni. Il promemoria arriva il primo giorno, l\'avviso «scaduto» dopo l\'ultimo.'],
 ['Come sposto un ticket a un altro giorno?','Tocca il ticket e premi «📅 Posticipa al…»: si apre subito il calendario. Tocca il giorno (o una scelta rapida: prossimo giorno di lavoro, domani, tra una settimana) e premi «Sposta». I giorni grigi non sono lavorativi, il numerino indica quanti impegni ci sono già. Chi ha creato il ticket può anche cambiare l\'ora e, da «👤 Cambia chi lo fa», assegnarlo a un altro.'],
-['Cosa succede se un ticket scade senza essere fatto?','A fine giornata (all\'orario di uscita della ditta, o alla fine dell\'intervento se finisce dopo) chi l\'ha inserito e chi è assegnato ricevono la notifica «Ticket scaduto». Aprendo l\'app compare il riquadro ⏰: «Ripianifica» lo sposta al giorno lavorativo successivo (salta festivi, giorni di riposo e ferie), «Scegli la data» per un altro giorno, oppure «È fatto», «Modifica» o «Cancella». «Più tardi» lo richiede domani. Ogni cambio finisce nello storico del ticket.'],
+['Cosa succede se un ticket scade senza essere fatto?','Un ticket scade solo dopo il suo ultimo giorno (per i lavori su più giorni, dopo l\'ultimo), all\'orario di uscita della ditta o alla fine dell\'intervento se finisce dopo; se qualcuno ci sta ancora lavorando col cronometro acceso aspetta. Chi l\'ha inserito e chi è assegnato ricevono la notifica «Ticket scaduto» e aprendo l\'app compare il riquadro ⏰: «➕ Un giorno in più» lo allunga fino al prossimo giorno di lavoro (il primo giorno resta), «➡️ Continua il…» lo mette al prossimo giorno di lavoro (salta festivi, riposi e ferie), «🗓 Scegli la data» per un altro giorno, oppure «È fatto», «Modifica» o «Cancella». Se si accavalla con altri ticket ti chiedo cosa fare: spostare gli altri dopo o tenerli tutti. «Più tardi» lo richiede domani. Ogni cambio finisce nello storico del ticket.'],
+['Perché vedo un ticket in un giorno che non è il suo?','Se ci avete lavorato quel giorno (dal lavoro registrato) il ticket non chiuso resta visibile in quel giorno con la scritta «🛠 lavorato questo giorno», anche se poi è stato spostato o esteso. Così il calendario mostra dove siete stati.'],
 ['Come si usano i gruppi?','In Team crea un gruppo (per esempio «Tecnici») e scegli i membri. Assegnando un ticket al gruppo lo ricevono tutti i membri attivi.'],
 ['Come invito un dipendente?','Con «Invita» inserisci email, nome e ruolo e scegli se mandare l\'email o ottenere un link da inviare tu. L\'accesso è solo su invito. Con «Link di accesso» generi un nuovo link per reimpostare la password.'],
 ['Disattivare, riattivare o eliminare un utente?','«Disattiva» blocca l\'accesso senza cancellare nulla; «Riattiva» lo ripristina con tutto lo storico. «Elimina utente» lo rimuove e ti chiede se conservare lo storico delle timbrature.'],
@@ -566,7 +573,7 @@ async function tixSend(t,o){const c=await tixCli(t),r=t.rep||{},az=cf().name,
    o fine dell'intervento se finisce dopo) arriva la notifica e l'app chiede cosa fare: ripianificare al giorno
    lavorativo successivo, scegliere un'altra data, segnarlo fatto, modificarlo o cancellarlo */
 const lateAt=t=>{const o=cf().out;if(!t.time)return t.due+' '+o;const m=Math.min(1439,mn(t.time)+tdur(t)),e=pad(Math.floor(m/60))+':'+pad(m%60);return t.due+' '+(e>o?e:o)},
- isLate=t=>t.status!=='Fatto'&&/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&lateAt(t)<=today()+' '+hm(new Date()),
+ isLate=t=>t.status!=='Fatto'&&!Object.values(t.clk||{}).some(c=>c&&c.on)&&/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&lateAt(t)<=today()+' '+hm(new Date()),
  canMove=t=>tEd(t)||(t.assignees||[]).includes(uid),
  lateSnz=v=>{try{if(v)localStorage.setItem('late_snz',JSON.stringify(v));return JSON.parse(localStorage.getItem('late_snz')||'{}')}catch(e){return v||{}}};
 const lateGone=new Set(),lateSeen=new Set();
@@ -585,17 +592,30 @@ function lateCheck(){if(!uid||$('#ov'))return false;const l=lateList().filter(t=
 function lateModal(l){l=l||lateList();if(!l.length){close();return}l.forEach(t=>lateSeen.add(t.id+'@'+t.due));
  const T=today(),again=()=>{const r=lateList();r.length?lateModal(r):close()},
   later=()=>{const z=lateSnz();for(const k in z)if(!k||String(z[k]).slice(-10)<T)delete z[k];l.forEach(t=>z[t.id]=t.due+'@'+T);lateSnz(z);close();toast('Te lo richiedo domani')},
-  mv=async(t,d,ext)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return toast('Scegli la data');const k=t.id+'@'+t.due;lateGone.add(k);
-   const pt=ext?{dal:tStart(t),due:d}:tMulti(t)?{dal:d,due:wdEnd(people(t),d,tDays(t).length)}:{due:d};
-   try{await db.doc('tix/'+t.id).update(pt)}catch(e){lateGone.delete(k);return err(e)}toast('«'+t.title+'» '+(ext?'esteso fino a ':'ripianificato a ')+fmtD(pt.due));again()},
-  card=t=>{const nd=nextWd(t),mov=canMove(t),ed=tEd(t);
+  /* ext = «un giorno in più» (resta il primo giorno, si aggiunge fino a d); altrimenti «continua il d» (solo quel giorno).
+     I giorni in cui ci avete già lavorato restano comunque nel calendario (dai lavori registrati). */
+  mv=async(t,d,ext)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return toast('Scegli la data');
+   const pt=ext?{dal:tStart(t),due:d}:{due:d,...(t.dal?{dal:''}:{})};if(ext&&tEd(t)&&!tMulti(t)&&(+t.dur||60)<480)pt.dur=480;
+   const n={...t,...pt},cs=Object.values(S.tix).filter(o=>o.id!==t.id&&o.status!=='Fatto'&&people(o).some(p=>people(n).includes(p))&&tDays(n).some(x=>x>t.due&&tOn(o,x))&&(isOv(n,o)||!n.time||!o.time||(+n.dur||60)>=480||(+o.dur||60)>=480));
+   const go=async(sh)=>{const k=t.id+'@'+t.due;lateGone.add(k);try{await db.doc('tix/'+t.id).update(pt)}catch(e){lateGone.delete(k);return err(e)}
+    let ok=0,no=[];if(sh){const fin=n.due;for(const o of sh){if(!canMove(o)){no.push(o.title);continue}const d0=nextWd({...o,due:fin}),op=tMulti(o)?{dal:d0,due:wdEnd(people(o),d0,tDays(o).length)}:{due:d0};
+     try{await db.doc('tix/'+o.id).update(op);ok++}catch(e){no.push(o.title)}}}
+    toast('«'+t.title+'» '+(ext?'esteso fino a ':'continua il ')+fmtD(pt.due)+(ok?' · '+ok+' altri spostati dopo':'')+(no.length?' · non spostati: '+no.join(', '):''));again()};
+   if(!cs.length)return go();
+   // si accavalla con altri ticket: decide l'utente
+   modal('⛔ Si accavalla con altri ticket',E('div',{},E('p',{style:'margin-top:0'},'«'+t.title+'» '+(ext?'fino a ':'il ')+fmtD(n.due)+' si accavalla con:'),
+     ...cs.slice(0,8).map(o=>E('div',{class:'mu',style:'margin:4px 0'},'• '+fmtR(o,1)+' · '+o.title+((o.assignees||[]).length?' · 👤 '+o.assignees.map(nm).join(', '):''))),cs.length>8?E('div',{class:'mu'},'… e altri '+(cs.length-8)):null,
+     E('p',{class:'mu'},'Cosa vuoi fare?')),
+    [E('button',{class:'btn gh',onclick:()=>lateModal(l)},'Indietro'),E('button',{class:'btn gh',onclick:()=>go()},'Tienili tutti'),E('button',{class:'btn ok',onclick:()=>go(cs)},'➡️ Sposta gli altri dopo')])},
+  card=t=>{const nd=nextWd(t),mov=canMove(t),ed=tEd(t),wk=Object.keys(wkDays()).includes(t.id)||Object.values(t.clk||{}).some(c=>c&&c.ms>0);
    return E('div',{class:'card',style:'margin:8px 0'},E('b',{},t.title),
     E('div',{class:'mu'},(tMulti(t)?'Giorni: ':'Scadenza: ')+fmtR(t,2)+((t.assignees||[]).length?' · 👤 '+t.assignees.map(nm).join(', '):'')),
-    mov?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn ok sm',onclick:()=>mv(t,nd)},'📅 Ripianifica a '+fmtD(nd)),E('button',{class:'btn gh sm',title:'Il lavoro non è finito: aggiunge i giorni fino a questo',onclick:()=>mv(t,nd,1)},'➕ Estendi fino a '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>postModal(t,again)},'🗓 Scegli la data')):null,
+    wk?E('div',{class:'mu'},'🛠 Ci avete già lavorato: resta nel calendario nei giorni in cui ci siete stati.'):null,
+    mov?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn ok sm',title:'Il lavoro non è finito: il primo giorno resta e si aggiunge un giorno',onclick:()=>mv(t,nd,1)},'➕ Un giorno in più · fino a '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>mv(t,nd)},'➡️ Continua il '+fmtD(nd)),E('button',{class:'btn gh sm',onclick:()=>postModal(t,again)},'🗓 Scegli la data')):null,
     E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},'✓ È fatto'),
      ed?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
      ed?E('button',{class:'btn gh sm',onclick:()=>ask('Cancellare il ticket «'+t.title+'»?',()=>{lateGone.add(t.id+'@'+t.due);run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t);toast('Ticket cancellato');again()},'Cancella')},'🗑 Cancella'):null))};
- modal('⏰ '+(l.length===1?'Ticket scaduto':l.length+' ticket scaduti'),E('div',{},E('p',{class:'mu',style:'margin:0'},(l.length===1?'Non è stato segnato come fatto':'Non sono stati segnati come fatti')+' entro la scadenza. Cosa vuoi fare?'),...l.map(card)),
+ modal('⏰ '+(l.length===1?'Ticket scaduto':l.length+' ticket scaduti'),E('div',{},E('p',{class:'mu',style:'margin:0'},(l.length===1?'Non è stato segnato come fatto':'Non sono stati segnati come fatti')+' entro l\'ultimo giorno previsto. Cosa vuoi fare?'),...l.map(card)),
   [E('button',{class:'btn gh',onclick:later},'Più tardi')])}
 
 /* 📅 POSTICIPA AL…: dal tocco sul ticket si apre subito il calendario del mese. Tocchi il giorno e «Sposta».
