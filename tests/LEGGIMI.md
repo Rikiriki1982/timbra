@@ -39,6 +39,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - ticket lavorato ma non chiuso: scade solo dopo l'ultimo giorno, resta nel calendario nei giorni in cui ci si è lavorato («🛠 lavorato questo giorno»); se allungandolo si accavalla con altri ticket l'app chiede se spostare gli altri dopo o tenerli tutti
 - foto dei ticket su Google Drive (script di Google finto): collegamento del Proprietario, il tecnico aggiunge ed elimina foto, nel database resta solo l'elenco; senza internet restano in attesa e partono al ritorno della rete
 - pagina «💬 Messaggi»: pulsante con i messaggi nuovi, chat «Timbrature» (solo avvisi, filtro per persona per il titolare) e «Chat interna» separate; nel database chi vede cosa e chi può scrivere
+- durante il lavoro in corso (Home) e nel ticket aperto: «✍️ Lavorazioni», «📸 Foto» che apre subito la fotocamera e «📦 Materiale» con seriali; tutto resta nel ticket e al «⏹ Ferma» il materiale risulta già segnato
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro
 
 Il risultato si vede su GitHub, scheda **Actions**: ✅ tutto bene, ❌ qualcosa si è rotto.
