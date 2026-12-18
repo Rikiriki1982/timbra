@@ -58,3 +58,21 @@ test.describe('Ricerca in tutto (dipendente)',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+test.describe('Report aziende con lavori senza cliente',()=>{
+  const W=(id,date,extra)=>({coll:'work',id,data:{uid:EMP.id,date,t0:1,start:Date.parse(date+'T09:00:00+01:00'),ms:90*60000,end:Date.parse(date+'T10:30:00+01:00'),...extra}});
+  test.use({db:seed({docs:[company,clienti,W('w1','2026-11-17',{cli:'Farmacia Centrale'}),W('w2','2026-11-16',{cli:'',tix:'t1',tixT:'Antenna sul tetto'})]})});
+  test('il lavoro senza cliente compare in «Senza cliente» e si può scaricare',async({page})=>{
+    await page.clock.setFixedTime(new Date('2026-11-17T12:00:00+01:00'));await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Report aziende'}).click();
+    const v=page.locator('#v'),md=page.locator('.md');
+    await expect(v.getByRole('heading',{name:'Farmacia Centrale'})).toBeVisible();
+    const c=v.locator('.card',{has:page.getByRole('heading',{name:'Senza cliente'})});
+    await expect(c).toContainText('Antenna sul tetto');
+    await expect(c).toContainText('1 h 30');
+    await c.getByRole('button',{name:'Invia solo questo'}).click();
+    await expect(md.locator('textarea')).toHaveValue(/^Buongiorno,/);
+    const dl=page.waitForEvent('download');await md.getByRole('button',{name:'⬇️ Scarica PDF'}).click();
+    expect((await dl).suggestedFilename()).toBe('Report lavori - Senza cliente.pdf');
+    expect(page.errors).toEqual([]);
+  });
+});
