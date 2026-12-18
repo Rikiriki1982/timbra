@@ -77,6 +77,7 @@ function tixPdf(t,cli){const d=pdfNew(),r=t.rep||{},M=40,MW=d.W-2*M,lim=d.H-70,K
  // lavoro in squadra: le ore di ogni tecnico dal cronometro del ticket
  const ck0=Object.entries(t.clk||{}).filter(([,c])=>clkMs(c)>=60000);if(ck0.length>1)kv('Ore per tecnico',ck0.map(([k,c])=>nm(k)+' '+fmtMin(Math.round(clkMs(c)/60000))).join(', '));
  const ck=(t.chk||[]);if(ck.length){sec('Lavori svolti');ck.forEach(x=>kv(x.done?'Fatto'+(x.at?' '+new Date(x.at).toLocaleDateString('it-IT'):''):'Da fare',x.t+(x.d?': '+x.d:'')+(x.nt?' – '+x.nt:'')))}
+ if(r.lav){sec('Lavorazioni eseguite');pdfWrap(r.lav,9.5,0,MW).forEach(l=>{need(13);d.text(M,y,l,9.5,{c:'#1a2233'});y+=13})}
  const mat=(r.mat||[]).filter(m=>m.d);
  if(mat.length){sec('Materiale usato');const rows=[];
   mat.forEach((m,i)=>{const f=i%2?'#f8f9fc':null;rows.push({c:[m.d,m.q||''],fill:f});

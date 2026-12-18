@@ -95,7 +95,7 @@ function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
    ln(tMulti(t)?'Giorni':'Scadenza',t.due?fmtR(t,2)+durT(t):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
-   ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
+   ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status!=='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>lavModal(t,{back:1})},'✍️ Lavorazioni'),E('button',{class:'btn gh sm',onclick:()=>matModal(t,{back:1})},'📦 Materiale e seriali')):null,t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
    E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa','Fatto'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
     S.staff[uid]?.calSync&&t.due?E('button',{class:'btn gh sm',onclick:()=>calModal(t)},'📅 Calendario'):null,
     canPost(t)?E('button',{class:'btn gh sm',onclick:()=>postModal(t)},'📅 Posticipa'):null,
@@ -291,9 +291,10 @@ const FAQ=[
 ['Dove vedo tutti i clienti?','Proprietario e Admin, nella pagina Ticket, premono «👥 Clienti». Ci sono tutti i clienti dei preventivi e dei ticket, divisi in Privati, Aziende e Reseller. Ogni cliente scritto in un ticket entra da solo nell\'elenco: quelli nuovi sono segnati «⚠️ Da completare». Tocca il cliente per scegliere il tipo e scrivere indirizzo, telefono, email e dati fiscali.'],
 ['Come segno un lavoro interno della ditta?','Nel ticket metti la spunta «🏠 Lavoro interno». Se detti il ticket a voce basta dire il nome della ditta (es. «Lumianetwork») o «lavoro interno»: l\'app non lo tratta come un cliente e non chiede per quale cliente è.'],
 ['Come apro la navigazione verso il cliente?','Nel ticket scrivi l\'indirizzo nel campo «📍 Indirizzo dell\'intervento» (se crei il ticket da un preventivo è già compilato con la sede esecutiva o la sede legale del cliente). Aprendo il ticket trovi il tasto «🧭 Naviga»: sul telefono apre Google Maps (o il browser) già pronto per la navigazione.'],
-['Come aggiungo le foto a un ticket?','Apri il ticket e tocca «📷 Aggiungi foto»: puoi scattare o scegliere più foto dalla galleria. L\'app le rimpicciolisce (circa 300 KB l\'una) e le salva nel Google Drive della ditta, cartella «Timbra foto», con una cartella per ogni ticket: non occupano spazio nel database. Senza internet restano sul telefono e partono da sole quando torna la rete. Tocca una miniatura per vederla grande, ✕ per eliminarla. Il collegamento a Google Drive lo fa una volta il Proprietario da Team → «📷 Foto su Drive».'],
+['Come aggiungo le foto a un ticket?','Apri il ticket e tocca «📸 Scatta foto» (si apre subito la fotocamera) oppure «🖼 Dalla galleria» per sceglierne più di una. Mentre lavori puoi farle anche dalla Home, col tasto «📸 Foto» sotto il ticket del lavoro in corso. L\'app le rimpicciolisce (circa 300 KB l\'una) e le salva nel Google Drive della ditta, cartella «Timbra foto», con una cartella per ogni ticket: non occupano spazio nel database. Senza internet restano sul telefono e partono da sole quando torna la rete. Tocca una miniatura per vederla grande, ✕ per eliminarla. Il collegamento a Google Drive lo fa una volta il Proprietario da Team → «📷 Foto su Drive».'],
 ['Come creo un ticket da WhatsApp?','Su Android, con l\'app installata: in WhatsApp tieni premuto un vocale, tocca ⋮ → Condividi (o Inoltra → Condividi) e scegli «Presenze». Si apre «Nuovo ticket» con il vocale allegato e già trascritto in testo: controlla, scegli urgenza e scadenza e salva. Per un messaggio scritto usa Condividi allo stesso modo, oppure copia e incolla il testo in un nuovo ticket. Da iPhone salva il vocale nei File e allegalo dal campo «Vocale» del ticket.'],
 ['Come creo un ticket da un messaggio di WhatsApp scritto?','Su Android (app installata): tieni premuto il messaggio, scegli Condividi (o ⋮ › Condividi) e seleziona Presenze & Ticket: si apre un nuovo ticket già compilato. Su iPhone, o se non vedi l\'app: copia il messaggio, apri «+ Nuovo» e premi «📋 Incolla messaggio copiato».'],
+['Come scrivo le lavorazioni e il materiale mentre lavoro?','Quando il lavoro è in corso, in Home sotto il ticket ci sono tre tasti: «✍️ Lavorazioni» (scrivi cosa hai fatto, puoi aggiungere righe quando vuoi), «📸 Foto» (apre subito la fotocamera) e «📦 Materiale» (scegli dal listino o scrivi, con quantità e seriali). Gli stessi tasti sono anche dentro il ticket aperto. Tutto resta nel ticket: quando lo completi è già scritto e finisce nel rapporto PDF per il cliente.'],
 ['Dove trovo i preventivi?','Proprietario e Admin vedono il tasto «📄 Preventivi» nella pagina Ticket. Si crea il preventivo con cliente, voci dal listino (con foto) e sconti, e si salva in PDF con intestazione e logo. Preventivi, clienti e listino sono salvati online e uguali su PC e telefono; gli utenti semplici non li vedono.'],
 ['Come funziona l\'Agenda dei ticket?','L\'Agenda mostra il mese: ogni giorno ha i suoi impegni colorati per urgenza/scadenza. Tieni premuto un giorno e fai scorrere il dito per vedere l\'anteprima di cosa c\'è da fare (col mouse basta passarci sopra); scorri a destra o sinistra per cambiare mese; tocca un giorno per vederne i dettagli e aggiungere un impegno.'],
 ['Dove vanno i ticket completati?','Quando premi ✓ il ticket va in 🗄 Archivio e sparisce da Agenda, Giornata, Settimana ed Elenco. Dall\'Archivio puoi riaprirlo con ↩.'],
@@ -373,8 +374,9 @@ let LST=null;
 async function lstVoci(){if(LST)return LST;try{LST=window.ptpCat?(await ptpCat.voci()||[]):[]}catch(e){LST=[]}
  LST=LST.map(v=>({c:v.codice||'',l:[v.codice,v.titolo].filter(Boolean).join(' - ')||String(v.descr||'').split('\n')[0],um:v.um||''})).filter(v=>v.l);return LST}
 function repView(t){const r=t.rep;
- if(!r||!((r.mat||[]).length||r.min||r.link||r.note||r.noMat))return t.status!=='Fatto'&&(t.matPrev||[]).length?E('div',{class:'card',style:'margin:8px 0'},E('b',{},'📦 Materiale previsto'+(t.preventivo?.numero?' (preventivo '+t.preventivo.numero+')':'')),E('ul',{style:'margin:4px 0 0;padding-left:20px'},t.matPrev.map(matLi))):null;
+ if(!r||!((r.mat||[]).length||r.min||r.link||r.note||r.lav||r.noMat))return t.status!=='Fatto'&&(t.matPrev||[]).length?E('div',{class:'card',style:'margin:8px 0'},E('b',{},'📦 Materiale previsto'+(t.preventivo?.numero?' (preventivo '+t.preventivo.numero+')':'')),E('ul',{style:'margin:4px 0 0;padding-left:20px'},t.matPrev.map(matLi))):null;
  return E('div',{class:'card',style:'margin:8px 0'},E('b',{},'🧰 Lavoro svolto'),
+  r.lav?E('div',{},E('span',{class:'mu'},'Lavorazioni eseguite:'),E('p',{style:'white-space:pre-wrap;margin:2px 0 4px'},r.lav)):null,
   r.min?E('div',{},E('span',{class:'mu'},'Ore di lavoro: '),fmtMin(r.min)):null,
   (r.mat||[]).length?E('div',{},E('span',{class:'mu'},'Materiale usato:'),E('ul',{style:'margin:4px 0 0;padding-left:20px'},r.mat.map(matLi))):r.noMat?E('div',{},E('span',{class:'mu'},'Materiale usato: '),'nessuno'):null,
   r.note?E('p',{style:'white-space:pre-wrap;margin:4px 0'},r.note):null,
@@ -506,22 +508,25 @@ function clkCard(t){const cs=t.clk||{},me=cs[uid],open=t.status!=='Fatto'&&canRe
    Object.keys(cs).length>1||!open?E('div',{style:'margin-top:4px'},E('span',{class:'mu'},'Totale ore: '),tot):null);
  if(live.length){const iv=setInterval(()=>{if(!card.isConnected)return clearInterval(iv);live.forEach(f=>f());tot.textContent=fmtMin(clkMin(t))},1000)}
  return card}
-async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(t),pm=r.min||(!done&&cm)||0,rows=E('div',{}),voci=await lstVoci(),byL=new Map(voci.map(v=>[v.l,v])),
- dl=E('datalist',{id:'lstv'},voci.map(v=>E('option',{value:v.l}))),
- addRow=m=>{m=m||{};const d=E('input',{placeholder:voci.length?'Cerca nel listino o scrivi':'Materiale (es. cavo di rete)',value:m.d||'',list:'lstv',style:'flex:1',autocomplete:'off'}),
+/* righe del materiale: voce dal listino (o scritta a mano), quantità e seriali. Usate al completamento e durante il lavoro. */
+function matEd(start,voci){const rows=E('div',{}),byL=new Map(voci.map(v=>[v.l,v])),dl=E('datalist',{id:'lstv'},voci.map(v=>E('option',{value:v.l}))),
+ add=m=>{m=m||{};const d=E('input',{placeholder:voci.length?'Cerca nel listino o scrivi':'Materiale (es. cavo di rete)',value:m.d||'',list:'lstv',style:'flex:1',autocomplete:'off'}),
    q=E('input',{placeholder:'Q.tà',value:m.q||'',style:'width:70px'}),sn=E('input',{placeholder:'Seriali (facoltativi, separati da virgola)',value:m.sn||'',style:'width:100%;font-size:14px'}),
    row=E('div',{class:'mat',style:'margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--bd)'},
     E('div',{class:'row',style:'margin:0 0 4px;flex-wrap:nowrap'},d,q,E('button',{class:'btn gh sm',title:'Togli riga',onclick:()=>row.remove()},'✕')),sn);
    row._v=()=>{const l=d.value.trim(),v=byL.get(l);return{d:l,q:q.value.trim(),sn:sn.value.trim(),c:v?v.c:(m.d===l?m.c||'':'')}};
    d.onchange=()=>{const v=byL.get(d.value.trim());if(v&&!q.value)q.value='1'+(v.um&&v.um!=='pz'?' '+v.um:'')};
-   rows.append(row);return d},
+   rows.append(row);return d};
+ (start&&start.length?start:[{}]).forEach(m=>add(m));
+ return{dl,rows,add,get:()=>[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o})}}
+async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(t),pm=r.min||(!done&&cm)||0,voci=await lstVoci(),
+ ed=matEd((r.mat||[]).length?r.mat:(t.matPrev||[]),voci),rows=ed.rows,dl=ed.dl,addRow=ed.add,
  hh=E('input',{type:'number',min:0,max:999,inputmode:'numeric',placeholder:'0',value:pm?Math.floor(pm/60):'',style:'width:70px'}),
  mm=E('input',{type:'number',min:0,max:59,step:5,inputmode:'numeric',placeholder:'0',value:pm?pm%60:'',style:'width:70px'}),
  ln=E('input',{type:'url',placeholder:'Incolla qui il link della pagina',value:r.link||'',style:'width:100%'}),
  no=E('textarea',{rows:2,placeholder:'Note sul lavoro (facoltative)'},r.note||''),
- msg=E('p',{style:'color:#e00018;margin:0'}),
- start=(r.mat||[]).length?r.mat:(t.matPrev||[]).length?t.matPrev:[{}];
- start.forEach(addRow);
+ lv=E('textarea',{rows:3,placeholder:'Cosa hai fatto (va nel rapporto per il cliente)'},r.lav||''),
+ msg=E('p',{style:'color:#e00018;margin:0'});
  // domanda obbligatoria: hai usato materiale? (con «No» resta scritto che non è stato usato: rep.noMat)
  let mq=r.noMat?'no':(r.mat||[]).length||(t.matPrev||[]).length?'si':null;
  const matBox=E('div',{class:'f'},E('span',{},'Materiale usato'+(!(r.mat||[]).length&&(t.matPrev||[]).length?' (dal preventivo: correggi se serve)':'')),rows,E('button',{class:'btn gh sm',onclick:()=>addRow().focus()},'➕ Aggiungi materiale')),
@@ -532,8 +537,8 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
   if(link&&!okLink(link)){msg.textContent='Il link della pagina OneNote deve iniziare con https://';return}
   if(!mq){msg.textContent='Rispondi alla domanda «Hai usato materiale?».';return}
   if(!min&&!zero0){zero0=true;msg.textContent='Non hai scritto le ore di lavoro. Se è giusto così (per esempio un sopralluogo veloce) premi di nuovo.';hh.focus();return}
-  const mat=mq==='no'?[]:[...rows.querySelectorAll('.mat')].map(x=>x._v()).filter(x=>x.d).map(x=>{const o={d:x.d,q:x.q};if(x.sn)o.sn=x.sn;if(x.c)o.c=x.c;return o}),
-   u={rep:{mat,min,link,note:no.value.trim(),by:uid,at:Date.now(),...(mq==='no'?{noMat:true}:{})}};
+  const mat=mq==='no'?[]:ed.get(),lav=lv.value.trim(),
+   u={rep:{mat,min,link,note:no.value.trim(),...(lav?{lav}:{}),by:uid,at:Date.now(),...(mq==='no'?{noMat:true}:{})}};
   if(mq==='si'&&!mat.length){msg.textContent='Scrivi il materiale usato, oppure rispondi «No».';return}
   if(!done){u.status='Fatto';u.doneAt=Date.now();if((t.chk||[]).some(x=>!x.done))u.chk=t.chk.map(x=>x.done?x:{...x,done:true,by:uid,at:Date.now()})}
   if(r.cli)u.rep.cli=r.cli;if(r.inv)u.rep.inv=r.inv;                 // dati del cliente e invio del rapporto restano
@@ -541,12 +546,30 @@ async function doneModal(t){const r=t.rep||{},done=t.status==='Fatto',cm=clkMin(
   send=()=>{const x=save();if(x)setTimeout(()=>tixSend(x),50)};
  const nChk=done?0:(t.chk||[]).filter(x=>!x.done).length;
  modal((done?'🧰 ':'✓ Completa · ')+t.title,E('div',{},dl,nChk?E('p',{class:'mu',style:'margin:0 0 8px'},'☑ '+(nChk>1?nChk+' parti non sono ancora spuntate: verranno segnate come fatte.':'1 parte non è ancora spuntata: verrà segnata come fatta.')):null,
+  fld('Lavorazioni eseguite',lv),
   E('div',{class:'q'},E('b',{},'Hai usato materiale?'),mqB),matBox,
   E('div',{class:'f'},E('span',{},'Ore di lavoro'+(!r.min&&!done&&cm?' (dal cronometro: correggi se serve)':'')),E('div',{class:'row',style:'margin:0'},hh,'ore',mm,'minuti'),
    t.clk&&Object.keys(t.clk).length?E('div',{class:'mu',style:'font-size:13px;margin-top:4px'},'⏱️ Cronometro: '+clkTxt(t.clk,1)+(Object.keys(t.clk).length>1?' · totale '+fmtMin(cm):'')):null),
   fld('Pagina OneNote (facoltativa)',ln),E('p',{class:'mu',style:'margin:-6px 0 10px;font-size:13px'},'In OneNote: tasto destro sulla pagina → «Copia collegamento alla pagina», poi incolla qui.'),
   fld('Note',no),msg),
   [E('button',{class:'btn gh',onclick:close},'Annulla'),done?null:E('button',{class:'btn gh',onclick:send},'📄 Completa e invia PDF'),E('button',{class:'btn ok',onclick:save},done?'Salva':'✓ Completa')])}
+/* durante il lavoro (ticket non ancora chiuso): lavorazioni eseguite (rep.lav) e materiale con seriali (rep.mat).
+   Si scrivono quando si vuole, dal lavoro in corso in Home o dal ticket: al completamento sono già compilati e vanno nel rapporto PDF.
+   Prima di salvare si rilegge il ticket, così non si cancella quello che ha scritto un collega. */
+const tixFresh=async t=>({...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id});
+async function repPatch(t,p){const f=await tixFresh(t),r={...(f.rep||{})};Object.keys(p).forEach(k=>p[k]===undefined?delete r[k]:r[k]=p[k]);
+ return await run(db.doc('tix/'+t.id).update({rep:r}))?{...f,rep:r}:null}
+const repBack=(o,x)=>{if(o&&o.back&&x)setTimeout(()=>tixDetail(x),60)};
+async function lavModal(t,o){let f=t;try{f=await tixFresh(t)}catch(e){}
+ const tx=E('textarea',{rows:7,placeholder:'Es. sostituito lo switch nel rack, configurato l\'access point del piano terra…'},f.rep?.lav||''),
+  sv=E('button',{class:'btn ok',onclick:async()=>{sv.disabled=true;close();const x=await repPatch(t,{lav:tx.value.trim()||undefined});if(x)toast('✍️ Lavorazioni salvate');repBack(o,x)}},'💾 Salva');
+ modal('✍️ Lavorazioni · '+(t.title||''),E('div',{},E('p',{class:'mu',style:'margin:0 0 8px'},'Scrivi cosa hai fatto. Puoi tornare ad aggiungere righe quando vuoi: va nel rapporto per il cliente.'),tx),[cancel(),sv]);
+ setTimeout(()=>{tx.focus();tx.selectionStart=tx.selectionEnd=tx.value.length},60)}
+async function matModal(t,o){let f=t;try{f=await tixFresh(t)}catch(e){}const r=f.rep||{},pre=!(r.mat||[]).length&&(f.matPrev||[]).length,voci=await lstVoci(),ed=matEd(pre?f.matPrev:(r.mat||[]),voci),
+  sv=E('button',{class:'btn ok',onclick:async()=>{sv.disabled=true;const mat=ed.get();close();const x=await repPatch(t,{mat,noMat:undefined});if(x)toast(mat.length?'📦 Materiale salvato ('+mat.length+(mat.length>1?' righe)':' riga)'):'📦 Materiale tolto');repBack(o,x)}},'💾 Salva');
+ modal('📦 Materiale · '+(t.title||''),E('div',{},ed.dl,
+  E('p',{class:'mu',style:'margin:0 0 8px'},(pre?'Materiale previsto dal preventivo: correggi se serve. ':'')+'Cerca nel listino o scrivi il materiale; i seriali vanno nella riga sotto, separati da virgola.'),
+  ed.rows,E('button',{class:'btn gh sm',onclick:()=>ed.add().focus()},'➕ Aggiungi materiale')),[cancel(),sv])}
 /* rapporto di intervento in PDF (senza prezzi) da mandare al cliente: gratis, con le app di posta del telefono/computer.
    Nome ed email del cliente restano nel ticket (rep.cli) e l'invio viene segnato (rep.inv), così la volta dopo sono già scritti. */
 const canShareF=(()=>{try{return!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'p.pdf',{type:'application/pdf'})]}))}catch(e){return false}})();
@@ -693,9 +716,10 @@ const fotoMem=new Map(),fotoGet=(id,op)=>{const k=op+id;if(!fotoMem.has(k))fotoM
 async function fotoBig(id){modal('Foto',E('p',{class:'mu',id:'fbig'},'⏳ Scarico la foto da Google Drive…'),[cancel()]);try{const u=await fotoGet(id,'get'),p=document.getElementById('fbig');if(p)p.replaceWith(E('img',{src:u,style:'width:100%;border-radius:10px'}))}catch(e){const p=document.getElementById('fbig');if(p)p.textContent='⚠️ '+e.message}}
 function fotoBox(t){const cfg=fotoCfg(),list=()=>Array.isArray((S.tix[t.id]||t).foto)?(S.tix[t.id]||t).foto:[];
  if(!cfg&&!list().length)return role==='super'?E('div',{style:'margin:6px 0'},E('button',{class:'btn gh sm',onclick:()=>fotoSetup()},'📷 Collega Google Drive per le foto')):null;
- const canAdd=isA()||mineT(t,uid),box=E('div',{class:'fbox',style:'margin:8px 0'}),inp=E('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:()=>{const f=[...inp.files];inp.value='';fotoAdd(S.tix[t.id]||t,f)}});
+ const canAdd=isA()||mineT(t,uid),box=E('div',{class:'fbox',style:'margin:8px 0'}),inp=E('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:()=>{const f=[...inp.files];inp.value='';fotoAdd(S.tix[t.id]||t,f)}}),
+  cam=E('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',onchange:()=>{const f=[...cam.files];cam.value='';fotoAdd(S.tix[t.id]||t,f)}});
  box.re=async()=>{const L=list(),wait=(await FQ.all().catch(()=>[])).filter(x=>x.t===t.id).length;
-  box.replaceChildren(...[E('div',{class:'row sp',style:'align-items:center'},E('b',{},'📷 Foto'+(L.length?' ('+L.length+')':'')),cfg&&canAdd?E('button',{class:'btn gh sm',onclick:()=>inp.click()},'📷 Aggiungi foto'):null),inp,
+  box.replaceChildren(...[E('div',{class:'row sp',style:'align-items:center'},E('b',{},'📷 Foto'+(L.length?' ('+L.length+')':'')),cfg&&canAdd?E('span',{class:'row',style:'margin:0'},E('button',{class:'btn gh sm',onclick:()=>cam.click()},'📸 Scatta foto'),E('button',{class:'btn gh sm',onclick:()=>inp.click()},'🖼 Dalla galleria')):null),inp,cam,
    wait?E('div',{class:'mu'},'⏳ '+wait+(wait>1?' foto in attesa':' foto in attesa')+' di invio a Google Drive'+(navigator.onLine?'…':' (partono quando torna internet)')):null,
    L.length?E('div',{class:'fgrid',style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'},...L.map(f=>{const im=E('img',{alt:'Foto',title:fmtI(f.at)+' · '+nm(f.by),style:'width:84px;height:84px;object-fit:cover;border-radius:8px;background:#e5e7eb;cursor:pointer',onclick:()=>fotoBig(f.id)});
     if(cfg)fotoGet(f.id,'th').then(u=>{im.src=u}).catch(()=>{im.alt='⚠️';im.title='Foto non disponibile su Google Drive'});
@@ -765,7 +789,7 @@ function fotoSetup(){const c=S.settings.company||{},key=c.fotoKey||[...crypto.ge
   [c.fotoUrl?E('button',{class:'btn gh',onclick:()=>ask('Scollegare Google Drive? Le foto già salvate restano nel Drive, ma nell\'app non si vedono finché non lo ricolleghi.',()=>run(db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:'',fotoKey:key})).then(()=>toast('Google Drive scollegato')),'Scollega')},'Scollega'):null,cancel(),
    E('button',{class:'btn',onclick:async()=>{const v=u.value.trim();if(!FOTO_RX.test(v)){msg.textContent='Il link deve essere quello dell\'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec';return}
     msg.textContent='⏳ Provo il collegamento…';try{const j=await gdrive('ping',{},{u:v,k:key});await db.doc('settings/company').set({...(S.settings.company||{}),fotoUrl:v,fotoKey:key});close();
-     modal('✅ Google Drive collegato',E('div',{},E('p',{},'Da adesso nei ticket c\'è il pulsante «📷 Aggiungi foto». Le foto finiscono nella cartella «Timbra foto» del tuo Drive.'),j.cartella?E('a',{class:'btn gh sm',href:j.cartella,target:'_blank',rel:'noopener',style:'text-decoration:none'},'📁 Apri la cartella «Timbra foto»'):null),[E('button',{class:'btn',onclick:close},'Ok')]);fotoFlush()}
+     modal('✅ Google Drive collegato',E('div',{},E('p',{},'Da adesso nei ticket c\'è il pulsante «📸 Scatta foto». Le foto finiscono nella cartella «Timbra foto» del tuo Drive.'),j.cartella?E('a',{class:'btn gh sm',href:j.cartella,target:'_blank',rel:'noopener',style:'text-decoration:none'},'📁 Apri la cartella «Timbra foto»'):null),[E('button',{class:'btn',onclick:close},'Ok')]);fotoFlush()}
     catch(e){msg.textContent='⚠️ Non funziona ancora: '+e.message}}},'Prova e salva')])}
 /* ticket cancellato: le sue foto vanno nel cestino di Google Drive (si recuperano da lì per 30 giorni) */
 function fotoDelAll(t){if(fotoCfg())(t.foto||[]).forEach(f=>gdrive('del',{id:f.id}).catch(()=>{}))}

@@ -134,21 +134,22 @@ function workStopSq(w){const ok=E('button',{class:'btn er'},'⏹ Ferma il mio la
  ok.onclick=async()=>{ok.disabled=true;close();if(!await run(db.doc('work/'+w.id).update({do:'stop'})))return;for(const i of wTix(w))await tixClk(S.tix[i],'pause');toast('Il tuo lavoro è fermo ✅')};
  modal('Fermi il tuo lavoro?',E('p',{},'Si ferma solo il tuo cronometro. Chiusura del ticket e materiale li gestisce '+nm(w.by)+' quando ferma il lavoro.'),[cancel(),ok])}
 /* Ferma: per ogni ticket «chiudi o resta aperto» e poi «hai usato materiale?» (domande obbligatorie) */
-function workStop(w){if(w.grp)return workStopSq(w);const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),a={t:{},m:null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
+function workStop(w){if(w.grp)return workStopSq(w);const ts=wTix(w).map(i=>S.tix[i]).filter(Boolean),gia=ts.reduce((n,t)=>n+(t.rep?.mat||[]).length,0),a={t:{},m:gia?'si':null},body=E('div',{}),ok=E('button',{class:'btn'},'Conferma'),
  mat=E('textarea',{rows:3,placeholder:'Es. 2 cavi di rete 5 m, 1 access point'}),
  ch=(on,fn,l)=>E('button',{type:'button',class:on?'on':'',onclick:()=>{fn();draw()}},l);
  function draw(){body.replaceChildren(
   ...ts.map(t=>E('div',{class:'q'},E('b',{},'Ticket «'+t.title+'»'),E('div',{class:'ch'},ch(a.t[t.id]==='close',()=>a.t[t.id]='close','✅ Chiudi ticket'),ch(a.t[t.id]==='open',()=>a.t[t.id]='open','⏸ Resta aperto')))),
   E('div',{class:'q'},E('b',{},'Hai usato materiale?'),E('div',{class:'ch'},ch(a.m==='si',()=>a.m='si','Sì'),ch(a.m==='no',()=>a.m='no','No'))),
-  a.m==='si'?fld('Materiale usato',mat):null);ok.disabled=!(ts.every(t=>a.t[t.id])&&a.m)}
- ok.onclick=async()=>{const txt=mat.value.trim();if(a.m==='si'&&!txt)return toast('Scrivi il materiale usato');ok.disabled=true;
+  a.m==='si'&&gia?E('p',{class:'mu',style:'margin:-4px 0 6px'},'📦 Già segnato durante il lavoro: '+gia+(gia>1?' righe':' riga')+'. Scrivi qui sotto solo se c\'è altro.'):null,
+  a.m==='si'?fld(gia?'Altro materiale (facoltativo)':'Materiale usato',mat):null);ok.disabled=!(ts.every(t=>a.t[t.id])&&a.m)}
+ ok.onclick=async()=>{const txt=mat.value.trim();if(a.m==='si'&&!txt&&!gia)return toast('Scrivi il materiale usato');ok.disabled=true;
   const used=a.m==='si',min=Math.max(1,wMin(w)),nc=ts.filter(t=>a.t[t.id]==='close'),mt=nc[0]||ts[0];close();
-  if(!await run(db.doc('work/'+w.id).update({do:'stop',mat:used?{used:true,txt}:{used:false},...(ts.length?{tixDone:a.t[ts[0].id]==='close'}:{}),...(ts.length>1?{tixDn:Object.fromEntries(ts.map(t=>[t.id,a.t[t.id]==='close']))}:{})})))return;
+  if(!await run(db.doc('work/'+w.id).update({do:'stop',mat:used?{used:true,txt:[...ts.flatMap(t=>(t.rep?.mat||[]).map(m=>m.d+(m.q?' · '+m.q:'')+(m.sn?' (S/N '+m.sn+')':''))),txt].filter(Boolean).join(', ')}:{used:false},...(ts.length?{tixDone:a.t[ts[0].id]==='close'}:{}),...(ts.length>1?{tixDn:Object.fromEntries(ts.map(t=>[t.id,a.t[t.id]==='close']))}:{})})))return;
   await sqDo(w,'stop');                                                          // si ferma anche la squadra
   // il materiale va su un solo ticket (il primo chiuso, altrimenti il primo): così non si conta due volte
-  for(const t of ts)try{const f={...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id},r=f.rep||{},m=[...(r.mat||[]),...(used&&t===mt?[{d:txt}]:[])];
+  for(const t of ts)try{const f={...t,...((await db.doc('tix/'+t.id).get()).data()||{}),id:t.id},r=f.rep||{},m=[...(r.mat||[]),...(used&&txt&&t===mt?[{d:txt}]:[])];
    if(a.t[t.id]==='close')await db.doc('tix/'+t.id).update({status:'Fatto',doneAt:Date.now(),rep:{...r,mat:m,min:Math.max(+r.min||0,clkMin(f),ts.length===1?min:0),...(m.length?{}:{noMat:true}),by:uid,at:Date.now()}});
-   else{await tixClk(f,'pause');if(used&&t===mt)await db.doc('tix/'+t.id).update({rep:{...r,mat:m}})}}catch(e){err(e)}
+   else{await tixClk(f,'pause');if(used&&txt&&t===mt)await db.doc('tix/'+t.id).update({rep:{...r,mat:m}})}}catch(e){err(e)}
   toast((nc.length===1?'Ticket chiuso · ':nc.length?nc.length+' ticket chiusi · ':ts.length?(ts.length===1?'Il ticket resta aperto · ':'I ticket restano aperti · '):'')+(used?'materiale salvato ✅':'nessun materiale ✅'))};
  modal('Cosa vuoi fare?',body,[cancel(),ok]);draw()}
 
@@ -249,7 +250,7 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
 function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
  return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu hst'},'Inizio '+hmOf(w.start||w.t0),' ',E('button',{type:'button',class:'btn gh sm',onclick:()=>wStartEdit(w)},'✏️ Modifica inizio'))),
   E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
-  E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null)):[E('div',{class:'wt',role:w.grp?null:'button',onclick:w.grp?null:()=>wTixModal(w)},E('div',{class:'wtt'},'Senza ticket'))])),
+  E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null,wtAct(S.tix[i]))):[E('div',{class:'wt',role:w.grp?null:'button',onclick:w.grp?null:()=>wTixModal(w)},E('div',{class:'wtt'},'Senza ticket'),E('div',{class:'wtd'},'Scegli il ticket per scrivere le lavorazioni, fare le foto e segnare il materiale.'))])),
   w.grp?null:E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>wTixModal(w)},ts.length?'🎫 Aggiungi un altro ticket':'🎫 Scegli il ticket')),
   (w.sq||[]).length?E('div',{class:'hsqw'},'👥 Con '+sqNames(w.sq)):w.by?E('div',{class:'hsqw'},'👥 Lavoro iniziato da '+nm(w.by)):null,
   !w.grp&&sqCol().some(k=>!(w.sq||[]).includes(k))?E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>sqAddModal(w)},'➕ Aggiungi collega')):null,
@@ -257,6 +258,13 @@ function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(d
   E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:async e=>{e.target.disabled=true;const c=await coAdd();if(c&&await save([...cos,c]))toast('📍 Punto '+(cos.length+1)+' segnato');e.target.disabled=false}},'📍 Segna coordinate'+(cos.length?' · nuovo punto':''))),
   E('div',{class:'crono',id:'wcrono'},clkHms(wMs(w))),
   E('div',{class:'big'},on?E('button',{class:'btn wa',onclick:()=>workDo(w,'pause')},'⏸ Pausa'):E('button',{class:'btn ok',onclick:()=>workDo(w,'resume')},'▶ Riprendi'),E('button',{class:'btn er',onclick:()=>workStop(w)},'⏹ Ferma')))}
+/* sul ticket del lavoro in corso: lavorazioni, foto dalla fotocamera e materiale con seriali (salvati nel ticket, vedi lavModal/matModal) */
+function wtAct(t){if(!t||t.status==='Fatto'||!canRep(t))return null;const r=t.rep||{},nf=(t.foto||[]).length,nmat=(r.mat||[]).length,
+  cam=E('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',onchange:()=>{const f=[...cam.files];cam.value='';fotoAdd(S.tix[t.id]||t,f)}});
+ return E('div',{class:'hcoord wact'},
+  E('button',{type:'button',class:'hgps',onclick:()=>lavModal(t)},'✍️ Lavorazioni'+(r.lav?' ✓':'')),
+  fotoCfg()?E('button',{type:'button',class:'hgps',onclick:()=>cam.click()},'📸 Foto'+(nf?' · '+nf:'')):null,cam,
+  E('button',{type:'button',class:'hgps',onclick:()=>matModal(t)},'📦 Materiale'+(nmat?' · '+nmat:'')))}
 const clkHms=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
 setInterval(()=>{const c=document.getElementById('wcrono'),w=c&&myWork();if(w)c.textContent=clkHms(wMs(w))},1000);
 

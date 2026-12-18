@@ -20,7 +20,7 @@ test('completa e invia il rapporto di intervento',async({page})=>{
   const md=page.locator('.md');
   await md.getByPlaceholder('Seriali (facoltativi, separati da virgola)').first().fill('SN111, SN222');
   await md.locator('input[type=number]').nth(0).fill('2');
-  await md.locator('textarea').fill('Sostituito lo switch e provata la rete');
+  await md.getByPlaceholder('Note sul lavoro (facoltative)').fill('Sostituito lo switch e provata la rete');
   await md.getByRole('button',{name:'📄 Completa e invia PDF'}).click();
   // il ticket è chiuso e si apre la finestra del rapporto, con il cliente del preventivo
   await expect(md).toContainText('📄 Rapporto di intervento');

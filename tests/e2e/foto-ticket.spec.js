@@ -49,7 +49,7 @@ test.describe('tecnico',()=>{
     const md=page.locator('.md');
     await expect(md).toContainText('Nessuna foto.');
     await expect(md.locator('.fbox')).not.toContainText('null');
-    await md.locator('.fbox input[type=file]').setInputFiles([png(),{...png(),name:'foto2.png'}]);
+    await md.locator('.fbox input[type=file][multiple]').setInputFiles([png(),{...png(),name:'foto2.png'}]);
     const tix=()=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.id==='t1').data);
     await expect.poll(async()=>((await tix()).foto||[]).map(f=>f.id)).toEqual(['drv1','drv2']);
     const up=g.calls.filter(q=>q.op==='up');
@@ -75,7 +75,7 @@ test.describe('tecnico',()=>{
     const g=await finto(page,{key:KEY,rete:false});
     await apri(page);
     const md=page.locator('.md');
-    await md.locator('.fbox input[type=file]').setInputFiles(png());
+    await md.locator('.fbox input[type=file][multiple]').setInputFiles(png());
     await expect(md).toContainText('1 foto in attesa');
     const tix=()=>page.fakeDb().then(s=>s.tables.docs.find(d=>d.id==='t1').data);
     expect((await tix()).foto).toBeUndefined();
