@@ -183,8 +183,19 @@ function vHome(){const n=new Date(),d=S.days[uid+'_'+today()],nh=reqsOn(uid,toda
   E('div',{class:'big'},E('button',{class:'btn ok',disabled:!!d?.in||!P('canPunch'),onclick:punchIn},'🟢 Timbra entrata'),E('button',{class:'btn er',disabled:!d?.in||!!d?.out||!P('canPunch'),onclick:punchOut},'🔴 Timbra uscita')),
   rslOn()&&!matchMedia('(min-width:900px)').matches?E('button',{class:'hwide hcr',onclick:()=>$('#hsec')?.scrollIntoView({behavior:'smooth',block:'start'})},w?'⏱️ Vai al lavoro in corso ↓':'📍 Timbra per cliente o reseller ↓'):null,
   P('canPunch')?E('button',{class:'hwide hgh',onclick:()=>ed?editDay(uid,today()):chgModal(today())},ed?'✏️ Modifica timbratura di oggi':'✏️ Chiedi una modifica di oggi'):null);
- if(!rslOn())return E('div',{class:'home'},E('div',{},timb));
- return E('div',{class:'home'},E('div',{},timb),E('div',{},w?vWork(w):vPick()))}
+ if(!rslOn())return E('div',{class:'home'},E('div',{class:'ha'},timb),E('div',{class:'hc'},hTix()));
+ return E('div',{class:'home h3'},E('div',{class:'ha'},timb),E('div',{class:'hb'},w?vWork(w):vPick()),E('div',{class:'hc'},hTix()))}
+/* Home: ticket da fare oggi (anche scaduti) e ticket recenti; un tocco apre l'anteprima con «🧭 Naviga».
+   Il dipendente vede i suoi, Proprietario/Admin quelli di tutti */
+function hTix(){tVis=[];const T=today(),vis=Object.values(S.tix||{}).filter(t=>isA()||mineT(t,uid)),
+  da=vis.filter(t=>t.status!=='Fatto'&&!t.mergedInto&&(tSee(t,T)||(t.due&&t.due<T))).sort(tSort),dd=new Set(da.map(t=>t.id)),
+  at=t=>Math.max(+t.created||0,+t.doneAt||0,...Object.values(t.clk||{}).map(c=>+c?.on||+c?.end||0)),
+  rc=vis.filter(t=>!dd.has(t.id)&&!t.mergedInto&&at(t)).sort((a,b)=>at(b)-at(a)).slice(0,5),
+  sec=(ti,l,o,em)=>E('div',{class:'htix'},E('b',{},ti+(l.length?' ('+l.length+')':'')),l.length?l.map(t=>tRow(t,o)):E('div',{class:'mu',style:'margin-top:4px'},em));
+ return E('div',{class:'card',id:'htix'},E('div',{class:'row sp'},E('h3',{style:'margin:0'},'🎫 Ticket'),E('button',{class:'btn gh sm',onclick:()=>{S.tab='tix';render()}},'Vedi tutti')),
+  sec('📋 Da fare oggi',da,{tm:1,noDate:0,dt:T},'Oggi non hai ticket da fare 🎉'),
+  sec('🕓 Recenti',rc,{},'Nessun ticket recente.'),
+  E('p',{class:'mu',style:'margin:6px 0 0'},'Tocca un ticket per l\'anteprima: da lì «🧭 Naviga», «📅 Posticipa» o «Apri».'))}
 const hmsN=n=>hm(n)+':'+pad(n.getSeconds());
 setInterval(()=>{const c=document.getElementById('clk');if(c)c.textContent=hmsN(new Date())},1000);
 
