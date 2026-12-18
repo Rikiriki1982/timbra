@@ -1,0 +1,60 @@
+// Home: se il nome non si trova, la ricerca cerca in tutto (pezzi di parola, indirizzo, telefono, un errore di battitura)
+// e nei ticket aperti, anche quelli senza cliente; scelto il ticket, il lavoro parte con quel ticket
+const {test,expect,seed,ADMIN,EMP}=require('./fixture');
+const company={coll:'settings',id:'company',data:{name:'Prova',in:'09:00',out:'18:00',pause:60}};
+const clienti={coll:'prev',id:'clienti',data:{v:[{nome:'Farmacia Centrale',tipo:'azienda',legale:'Via Emilia 12, Voghera',tel:'0383 41'},{nome:'Rete Nord',tipo:'reseller'},{nome:'Bar Sport',tipo:'azienda',rsl:'Rete Nord'}]}};
+const entrato=u=>({coll:'days',id:u.id+'_2026-11-17',data:{uid:u.id,date:'2026-11-17',in:'08:55',out:'',pause:0,in_src:'server'}});
+const T=(id,title,extra)=>({coll:'tix',id,data:{uid:ADMIN.id,title,status:'Fare',prio:'normale',due:'2026-11-18',assignees:[ADMIN.id,EMP.id],created:1,...extra}});
+const tix=[T('t1','Antenna sul tetto',{desc:'Puntare verso il ripetitore'}),T('t2','Router da cambiare',{rsl:{nome:'Rete Nord'},cliente:{nome:'Bar Sport',email:''}}),T('t3','Chiuso',{status:'Fatto',desc:'antenna vecchia'})];
+const works=page=>page.fakeDb().then(s=>s.tables.docs.filter(d=>d.coll==='work').map(d=>d.data));
+async function apri(page){await page.clock.install({time:new Date('2026-11-17T09:00:00+01:00')});await page.goto('/');
+  await page.clock.fastForward(2000);await page.locator('.md').getByRole('button',{name:'Più tardi'}).click()}
+
+test.describe('Ricerca in tutto (Titolare)',()=>{
+  test.use({db:seed({docs:[company,clienti,entrato(ADMIN),...tix]})});
+  test('nome non trovato: cerca negli indirizzi, con un errore e nei ticket senza cliente',async({page})=>{
+    await apri(page);const v=page.locator('#v'),md=page.locator('.md');
+    await v.locator('#hq').fill('voghera');                                              // dall'indirizzo
+    await expect(v).toContainText('ho cercato in tutto');
+    await expect(v.locator('button.hit:not(.new)')).toHaveCount(1);
+    await expect(v.locator('button.hit:not(.new)')).toContainText('Farmacia Centrale');
+    await v.locator('#hq').fill('farmacai');                                             // errore di battitura
+    await expect(v.locator('button.hit:not(.new)',{hasText:'Farmacia Centrale'})).toHaveCount(1);
+    await v.locator('#hq').fill('ripetitore');                                           // dalla descrizione del ticket
+    await expect(v.locator('.hgrp',{hasText:'Ticket aperti'})).toContainText('1');
+    const it=v.locator('button.hit',{hasText:'Antenna sul tetto'});
+    await expect(it).toContainText('Senza cliente');
+    await it.click();await md.getByRole('button',{name:'✓ Scegli'}).click();
+    await expect(v.locator('.hchip')).toContainText('Senza cliente');
+    await expect(v.locator('.htk button.on')).toHaveText('✓ Antenna sul tetto');
+    await v.getByRole('button',{name:'▶ Inizia lavoro'}).click();
+    await expect(v).toContainText('🟢 Lavoro in corso');
+    await expect.poll(async()=>(await works(page)).length).toBe(1);
+    expect((await works(page))[0]).toMatchObject({cli:'',tix:'t1'});
+    expect(page.errors).toEqual([]);
+  });
+  test('ticket di un reseller: si sceglie già con reseller e cliente finale; i ticket chiusi no',async({page})=>{
+    await apri(page);const v=page.locator('#v'),md=page.locator('.md');
+    await v.locator('#hq').fill('router');
+    await expect(v.locator('button.hit:not(.new)')).toHaveCount(1);
+    await v.locator('button.hit',{hasText:'Router da cambiare'}).click();
+    await expect(md).toContainText('Bar Sport · reseller Rete Nord');
+    await md.getByRole('button',{name:'✓ Scegli'}).click();
+    await expect(v.locator('.hchip').first()).toContainText('Rete Nord');
+    await expect(v.locator('.hchip').nth(1)).toContainText('Bar Sport');
+    await expect(v.locator('.htk button.on')).toHaveText('✓ Router da cambiare');
+    await v.locator('.hchip').first().getByRole('button').click();                       // ricomincia
+    await v.locator('#hq').fill('vecchia');                                              // solo nel ticket chiuso
+    await expect(v).toContainText('nemmeno cercando in tutto');
+    expect(page.errors).toEqual([]);
+  });
+});
+test.describe('Ricerca in tutto (dipendente)',()=>{
+  test.use({db:seed({as:EMP,docs:[company,clienti,entrato(EMP),...tix]})});
+  test('il dipendente trova il suo ticket senza cliente scrivendo una parola',async({page})=>{
+    await apri(page);const v=page.locator('#v');
+    await v.locator('#hq').fill('tetto');
+    await expect(v.locator('button.hit',{hasText:'Antenna sul tetto'})).toHaveCount(1);
+    expect(page.errors).toEqual([]);
+  });
+});
