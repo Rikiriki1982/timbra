@@ -106,7 +106,7 @@ em.modifica{background:var(--wa)!important}em.hol{background:#8a93a6!important}.
 .send{border:1px solid var(--bd);background:var(--bg);border-radius:9px;padding:5px 8px;cursor:pointer;font-size:15px;min-height:34px;color:var(--tx)}
 .bar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:4;background:var(--card);border:2px solid var(--ac);border-radius:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between;box-shadow:0 6px 20px rgba(0,0,0,.18);margin:8px 0}
 .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;margin-top:6px}.li b{display:block}
-.home{display:grid;gap:0}.home .card{overflow:visible}
+.home{display:grid;gap:0}.htix{margin-top:10px}.home .card{overflow:visible}
 
 /* ---- grafica scura: Home ---- */
 #v{zoom:var(--zm,1)}
@@ -155,7 +155,7 @@ nav button{position:relative}
  nav{grid-area:n;position:sticky;top:0;bottom:auto;left:auto;right:auto;flex-direction:column;align-self:start;max-height:100vh;overflow:auto;border-top:0;border-right:1px solid var(--bd);background:var(--card);padding:10px 8px;min-height:calc(100vh - 70px)}
  nav button,nav .pc{display:flex;flex:none;gap:10px;align-items:center;font-size:15px;color:var(--tx);padding:10px 12px;border-radius:10px;text-align:left}nav button span{display:inline;font-size:18px}nav button.on{background:var(--bg);color:var(--ac)}
  nav hr{display:block;border:0;border-top:1px solid var(--bd);margin:8px 4px}nav .tel{display:none}nav i{position:static;margin-left:auto}
- .home{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.go,.bar{position:static}.go{bottom:auto}
+ .home{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.home.h3{grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr}.h3>.ha{grid-area:a}.h3>.hb{grid-area:b}.h3>.hc{grid-area:c}.go,.bar{position:static}.go{bottom:auto}
  .grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 /* tasti comodi al tocco: almeno 44 px ovunque (anche i piccoli «sm»), uguali su telefono e PC */
