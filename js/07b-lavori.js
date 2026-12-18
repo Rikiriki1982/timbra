@@ -9,7 +9,7 @@ let CL=null,CLp=null,CLk='';
 const byNome=(x,y)=>String(x.nome).localeCompare(String(y.nome),'it',{sensitivity:'base'}),cleanN=n=>String(n||'').replace(/\s+/g,' ').trim();
 function clLoad(force){const k=(S.staff[uid]?role:'?');if(k!==CLk){CL=null;CLp=null;CLk=k}/* rilegge quando si conosce il ruolo */if(CL&&!force)return Promise.resolve(CL);if(CLp&&!force)return CLp;
  return CLp=(async()=>{let a=[];try{if(isA()){const v=(await db.doc('prev/clienti').get()).data()?.v;a=Array.isArray(v)?v:[]}else a=window.ptpCli?await ptpCli.nomi()||[]:[]}catch(e){a=CL||[]}
-  const m=new Map();a.forEach(c=>{const k=cliKey(c?.nome);if(k)m.set(k,{nome:cleanN(c.nome),tipo:c.tipo||'',rsl:cleanN(c.rsl),email:c.email||'',tel:c.tel||'',addr:cliAddr(c)})});
+  const m=new Map();a.forEach(c=>{const k=cliKey(c?.nome);if(k)m.set(k,{nome:cleanN(c.nome),tipo:c.tipo||'',rsl:cleanN(c.rsl),email:c.email||'',tel:c.tel||'',piva:c.piva||'',addr:cliAddr(c)})});
   const h=isA()?new Map(((await cliHid())||[]).map(x=>[x.k,+x.at||0])):new Map();
   // clienti scritti nei ticket e non ancora nell'archivio (come nella pagina Clienti)
   Object.values(S.tix).forEach(t=>{const r=cleanN(t.rsl?.nome);if(r&&!m.has(cliKey(r))&&!h.has(cliKey(r)))m.set(cliKey(r),{nome:r,tipo:'reseller',rsl:''});
@@ -193,6 +193,19 @@ const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
 function hitN(name,q){const w=nrm(name).split(/[^a-z0-9]+/).filter(Boolean),qs=nrm(q).trim().split(/\s+/).filter(Boolean);if(!qs.length)return true;
  if(qs.every(x=>w.some(y=>y.startsWith(x))))return true;return qs.length===1&&qs[0].length>1&&w.map(y=>y[0]).join('').startsWith(qs[0])}
 const hlN=(name,q)=>{const qs=nrm(q).trim().split(/\s+/).filter(Boolean);return String(name).split(/(\s+)/).map(p=>{const k=qs.find(x=>nrm(p).startsWith(x));return k?[E('mark',{},p.slice(0,k.length)),p.slice(k.length)]:p}).flat()};
+/* 🔎 ricerca in tutto (quando il nome non si trova): pezzi di parola ovunque, un errore di battitura, e anche nei ticket aperti */
+const lev1=(a,b)=>{if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)},
+ nrmW=s=>nrm(s).split(/[^a-z0-9]+/).filter(Boolean),
+ hitAll=(txt,q)=>{const t=nrm(txt),tw=nrmW(txt),tj=tw.join(''),qs=nrmW(q);if(!qs.length)return false;
+  return qs.every(x=>t.includes(x)||tj.includes(x)||(x.length>=4&&tw.some(y=>[x.length-1,x.length,x.length+1].some(n=>n>=x.length-1&&lev1(x,y.slice(0,n))))))},
+ cAllTxt=c=>[c.nome,c.rsl,c.addr,c.tel,c.email,c.piva].join(' '),
+ tAllTxt=t=>[t.title,t.desc,t.addr,t.cliente?.nome,t.rsl?.nome,(t.chk||[]).map(x=>x.t+' '+(x.d||'')).join(' ')].join(' '),
+ tFind=q=>tOpen().filter(t=>!t.mergedInto&&hitAll(tAllTxt(t),q)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||(b.created||0)-(a.created||0)),
+ tWho=t=>{const c=cleanN(t.cliente?.nome),r=cleanN(t.rsl?.nome);return r?(c?c+' · reseller '+r:r+' · senza cliente finale'):c||(t.interno?'Lavoro interno':'Senza cliente')};
+/* ticket trovato: si sceglie con il suo cliente e reseller già messi (anche se non ha cliente) */
+function hsTixPick(t,st){const c=cleanN(t.cliente?.nome),r=cleanN(t.rsl?.nome);st.q='';st.cos=st.cos||[];st.rsl=r;st.who=c;st.tx=[t.id]}
+function hsTixItem(t,q,st,draw){return E('button',{type:'button',class:'hit',onclick:()=>{hideKb();pvSheet('🎫 '+t.title,tWho(t),[['Descrizione',t.desc||''],['Indirizzo',t.addr||''],['Quando',t.due?dL(t.due)+(t.time?' · '+t.time:''):''],['Stato',t.status||'']],['✓ Scegli',()=>{hsTixPick(t,st);draw()}])}},
+ E('span',{class:'hic'},'🎫'),E('span',{class:'t'},E('b',{},...hlN(t.title||'Ticket',q)),E('small',{},tWho(t)+(t.due?' · '+dL(t.due):'')),t.desc?E('small',{class:'hdsc'},String(t.desc).slice(0,90)):null))}
 /* tipo: r = reseller, f = cliente finale (sotto un reseller che c'è), d = cliente diretto */
 const cTyp=c=>c.tipo==='reseller'?'r':c.rsl&&clRsl().some(r=>cliKey(r.nome)===cliKey(c.rsl))?'f':'d',
  cRsl=c=>(clRsl().find(r=>cliKey(r.nome)===cliKey(c.rsl))||{}).nome||c.rsl,
@@ -222,8 +235,8 @@ function vPick(){const st=S.hs||(S.hs=hsNew()),el=E('div',{class:'card hsec',id:
  draw();const c0=CL;clLoad().then(l=>{if(l!==c0&&el.isConnected)draw()});return el}
 function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reseller')],chip=(ic,lab,v,fn,al)=>E('div',{class:'hchip'},E('span',{class:'hic'},ic),E('span',{class:'t'},E('small',{},lab),E('b',{},v)),E('button',{type:'button',class:'hx2','aria-label':al,onclick:()=>{fn();draw()}},'✕'));
  if(st.rsl)out.push(chip('🏢','Reseller',st.rsl,()=>Object.assign(st,hsNew(),{cos:st.cos}),'Togli il reseller'));
- if(st.who!=null){const L=tixFor(st.who,st.rsl),tg=id=>{st.tx=!id?[]:st.tx.includes(id)?st.tx.filter(x=>x!==id):[...st.tx,id];draw()};
-  out.push(chip(st.rsl?'🏪':'🏬',st.rsl?'Cliente finale':'Cliente diretto',st.who||'Senza cliente finale',()=>{st.who=null;st.tx=[]},'Cambia cliente'),
+ if(st.who!=null){const L0=tixFor(st.who,st.rsl),L=[...L0,...st.tx.filter(i=>S.tix[i]&&!L0.some(t=>t.id===i)).map(i=>S.tix[i])],tg=id=>{st.tx=!id?[]:st.tx.includes(id)?st.tx.filter(x=>x!==id):[...st.tx,id];draw()};
+  out.push(chip(st.rsl?'🏪':'🏬',st.rsl?'Cliente finale':st.who?'Cliente diretto':'Cliente',st.who||(st.rsl?'Senza cliente finale':'Senza cliente'),()=>{st.who=null;st.tx=[]},'Cambia cliente'),
    E('span',{class:'hlab'},'🎫 Ticket'+(L.length>1?' · puoi sceglierne più di uno':'')),
    E('div',{class:'htk'},E('button',{type:'button',class:st.tx.length?'':'on','aria-pressed':String(!st.tx.length),onclick:()=>tg('')},'Senza ticket'),
     ...L.map(t=>E('button',{type:'button',class:st.tx.includes(t.id)?'on':'','aria-pressed':String(st.tx.includes(t.id)),onclick:()=>tg(t.id)},(st.tx.includes(t.id)?'✓ ':'')+t.title))),
@@ -239,7 +252,10 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
    r.push(E('p',{class:'hint2'},'Tocca un nome: vedi la scheda e poi premi «Scegli». Bastano 2 lettere: «fa» trova Farmacia e Fast Moto, «fc» trova Farmacia Centrale.'))}
   else{if(st.rsl&&!q)r.push(E('div',{class:'hres'},E('button',{type:'button',class:'hit',onclick:()=>{st.who='';st.tx=[];hsAuto(st);draw()}},E('span',{class:'hic'},'➖'),E('span',{class:'t'},E('b',{},'Senza cliente finale'),E('small',{},'Il lavoro va solo a '+st.rsl)))));
    [['r','Reseller'],['d','Clienti diretti'],['f',st.rsl?'Suoi clienti finali':'Clienti finali (sotto un reseller)']].forEach(([t,l])=>{const X=M.filter(c=>cTyp(c)===t);if(X.length)r.push(E('div',{class:'hgrp'},l+' · '+X.length),E('div',{class:'hres'},...X.slice(0,30).map(it)))});
-   if(q&&!M.length)r.push(E('p',{class:'hint2'},'Nessun nome trovato con «'+q+'».'));
+   if(q&&!M.length){const A=CL.filter(c=>!isInt(c.nome)&&hitAll(cAllTxt(c),q)),T=nrmW(q).join('').length>=2?tFind(q):[];
+    r.push(E('p',{class:'hint2'},'Nessun nome inizia con «'+q+'»'+(A.length||T.length?': ho cercato in tutto (clienti, indirizzi, telefoni e ticket aperti).':', nemmeno cercando in tutto (clienti, indirizzi, telefoni e ticket aperti).')));
+    if(A.length)r.push(E('div',{class:'hgrp'},'🔎 Clienti e reseller · '+A.length),E('div',{class:'hres'},...A.slice(0,30).map(it)));
+    if(T.length)r.push(E('div',{class:'hgrp'},'🎫 Ticket aperti · '+T.length),E('div',{class:'hres'},...T.slice(0,30).map(t=>hsTixItem(t,q,st,draw))))}
    if(q&&!base.some(c=>cliKey(c.nome)===cliKey(q))){const nw=(lab,sub,fn)=>E('button',{type:'button',class:'hit new',onclick:fn},E('span',{class:'hic'},'➕'),E('span',{class:'t'},E('b',{},lab),E('small',{},sub)));
     r.push(E('div',{class:'hgrp'},'Non c\'è?'),E('div',{class:'hres'},...(st.rsl?[nw('Crea «'+q+'»','Va da solo sotto '+st.rsl,async()=>{const v=await cliNewF(q,'',st.rsl);if(v){st.q='';st.who=v;st.tx=[];draw()}})]:
      [nw('Crea «'+q+'»','Cliente senza reseller',async()=>{const v=await cliNewF(q,'','');if(v){st.q='';st.rsl='';st.who=v;st.tx=[];draw()}}),
@@ -249,7 +265,7 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
  out.push(E('label',{class:'hlab',for:'hq'},'🔍 '+(st.rsl?'Cerca il cliente finale':'Cerca cliente o reseller')),qi,res);return out}
 function vWork(w){const ts=wTix(w),on=!!w.on||!w.start,cos=coOf(w),save=a=>run(db.doc('work/'+w.id).update({cos:a}));
  return E('div',{class:'card hsec work'+(on?'':' paused'),id:'hsec'},E('div',{class:'row sp'},E('b',{class:'mu'},on?'🟢 Lavoro in corso':'⏸ In pausa'),E('span',{class:'mu hst'},'Inizio '+hmOf(w.start||w.t0),' ',E('button',{type:'button',class:'btn gh sm',onclick:()=>wStartEdit(w)},'✏️ Modifica inizio'))),
-  E('div',{class:'who'},wPayer(w)),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
+  E('div',{class:'who'},wPayer(w)||'Senza cliente'),w.rsl?E('div',{class:'fin'},'↳ '+wWho(w)):null,
   E('div',{class:'wtk'},...(ts.length?ts.map((i,k)=>E('div',{class:'wt'},E('div',{class:'wtt'},'🎫 '+(S.tix[i]?.title||(w.tixT||'').split(' + ')[k]||'Ticket')),S.tix[i]?.desc?E('div',{class:'wtd'},S.tix[i].desc):null,wtAct(S.tix[i]))):[E('div',{class:'wt',role:w.grp?null:'button',onclick:w.grp?null:()=>wTixModal(w)},E('div',{class:'wtt'},'Senza ticket'),E('div',{class:'wtd'},'Scegli il ticket per scrivere le lavorazioni, fare le foto e segnare il materiale.'))])),
   w.grp?null:E('div',{class:'hcoord'},E('button',{type:'button',class:'hgps',onclick:()=>wTixModal(w)},ts.length?'🎫 Aggiungi un altro ticket':'🎫 Scegli il ticket')),
   (w.sq||[]).length?E('div',{class:'hsqw'},'👥 Con '+sqNames(w.sq)):w.by?E('div',{class:'hsqw'},'👥 Lavoro iniziato da '+nm(w.by)):null,
