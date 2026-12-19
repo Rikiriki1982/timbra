@@ -9,7 +9,7 @@ Il titolare (riccardo) non è un programmatore: risposte in italiano, passi semp
 - Codice app in `js/01..08` (script globali caricati in ordine, condividono le variabili); preventivi in `preventivi/js/`; chat in `messaggi/`.
 - Backend Supabase: tabella generica `docs(coll,id,data jsonb)` + altre tabelle; regole e funzioni in `supabase/setup.sql`.
 - Più ditte: un progetto Supabase per ditta, elencate in `config.js`, scelte con `?ditta=codice`.
-- Skill di design in `.claude/skills/` (installate con `npx skills add`, elenco in `skills-lock.json`): `hallmark` (`/hallmark`, `/hallmark audit <file>`). Usarle sull'app solo se riccardo lo chiede: le regole fisse qui sopra (tasti 44 px, testi in italiano) valgono sempre.
+- Skill di design in `.claude/skills/` (installate con `npx skills add`, elenco in `skills-lock.json`): `hallmark` (`/hallmark`, `/hallmark audit <file>`), `unslop` (`/unslop`, licenza CC BY 4.0: lasciare il credito all'autore). Usarle sull'app solo se riccardo lo chiede: le regole fisse qui sopra (tasti 44 px, testi in italiano) valgono sempre.
 
 ## Regole fisse
 - **Versione dei js**: a ogni modifica ai file in `js/` cambia il numero `?v=AAAAMMGG` in `index.html` **e** in `sw.js`, e aumenta la cache `ptp-pagesN` in `sw.js`. Se cambi ancora lo stesso giorno usa un suffisso (`20261215b`). Senza questo il telefono resta sulla versione vecchia.
