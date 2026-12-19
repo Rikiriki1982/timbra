@@ -12,7 +12,7 @@ test.use({db:db0});
 
 test('pulsante 💬 con i nuovi, chat interna e chat timbrature separate',async({page})=>{
   await page.goto('/');
-  await expect(page.locator('#msgb')).toHaveText('💬 2');
+  await expect(page.locator('#msgb')).toHaveText('2');
   await page.locator('#msgb').click();
   await expect(page).toHaveURL(/\/messaggi\/$/);
   // si apre la chat interna: messaggio del titolare con il nome, casella per scrivere
