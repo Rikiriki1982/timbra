@@ -40,7 +40,7 @@ test.describe('titolare',()=>{
     await page.goto('/');
     await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
     await page.locator('select.sel').selectOption(EMP.id);
-    await expect(page.locator('main')).toContainText('2026-11-1709:1018:10608');
+    await expect(page.locator('main')).toContainText('mar 17/1109:1018:10608');
     await page.locator('nav').getByRole('button',{name:'Impostazioni'}).click();
     await page.getByRole('button',{name:'⏱️ Tolleranza e arrotondamento'}).click();
     const md=page.locator('.md');

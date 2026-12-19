@@ -331,8 +331,7 @@ function vRepA(){if(!isA())return E('div',{});const L=repaList(),sel=S.rsel||(S.
   dir.length?E('div',{class:'mu',style:'margin:14px 0 6px'},'Clienti diretti'):null,...dir.map(card),
   rs.length?E('div',{class:'mu',style:'margin:14px 0 6px'},'Reseller · paga il reseller'):null,...rs.map(card),
   nc.length?E('div',{class:'mu',style:'margin:14px 0 6px'},'Senza cliente'):null,...nc.map(card),
-  L.length?E('div',{class:'bar'},E('span',{},E('b',{},String(sel.size)),' selezionati · '+fmtMin(tot)),E('button',{class:'btn',disabled:!sel.size,onclick:()=>repaSend(L.filter(w=>sel.has(w.id)))},'✉️ Invia selezionati')):null,
-  E('p',{class:'mu'},'Separato dal Report timbrature.'))}
+  L.length?E('div',{class:'bar'},E('span',{},E('b',{},String(sel.size)),' selezionati · '+fmtMin(tot)),E('button',{class:'btn',disabled:!sel.size,onclick:()=>repaSend(L.filter(w=>sel.has(w.id)))},'✉️ Invia selezionati')):null)}
 /* PDF per chi paga: data, cliente finale, ticket, tecnico, ore */
 function azPdf(nome,ws,isR,co){const d=pdfNew(),M=40,MW=d.W-2*M;d.page();const ds=ws.map(wDate).sort();
  let y=pdfHead(d,'Report lavori',(isR?'Reseller: ':'Cliente: ')+nome+' · dal '+dL(ds[0])+' al '+dL(ds[ds.length-1]));
