@@ -76,3 +76,29 @@ test.describe('Report aziende con lavori senza cliente',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+test.describe('Report aziende: lavori dello stesso cliente riuniti per giorno',()=>{
+  const W=(id,date,uid,min,extra)=>({coll:'work',id,data:{uid,date,t0:1,start:Date.parse(date+'T09:00:00+01:00'),ms:min*60000,end:Date.parse(date+'T12:00:00+01:00'),cli:'Comune di Prova',...extra}});
+  test.use({db:seed({docs:[company,
+    W('a1','2026-11-16',ADMIN.id,60,{tixT:'Antenna'}),W('a2','2026-11-16',EMP.id,60,{tixT:'Antenna',by:ADMIN.id}),W('a3','2026-11-16',ADMIN.id,0),W('a4','2026-11-16',ADMIN.id,30,{tixT:'Router'}),
+    W('a5','2026-11-17',ADMIN.id,45,{tixT:'Antenna'})]})});
+  test('una riga per giorno con ticket, tecnici e ore sommate; anche nel PDF',async({page})=>{
+    await page.clock.setFixedTime(new Date('2026-11-17T15:00:00+01:00'));await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Report aziende'}).click();
+    const v=page.locator('#v'),md=page.locator('.md'),c=v.locator('.card',{hasText:'Comune di Prova'});
+    await expect(c.locator('.wr')).toHaveCount(2);
+    const r16=c.locator('.wr',{hasText:'16/11'});
+    await expect(r16).toContainText('🎫 Antenna + Router');
+    await expect(r16).toContainText('Titolare Prova, Mario Dipendente');
+    await expect(r16).toContainText('2 h 30 min');
+    await expect(c.locator('h3 + .mu')).toHaveText('3 h 15 min');
+    await v.getByLabel('Seleziona lavoro del 16/11/2026').check();
+    await expect(v.locator('.bar')).toContainText('4 selezionati · 2 h 30 min');
+    await r16.getByRole('button',{name:'Invia solo questo'}).click();
+    await expect(md).toContainText('1 giorno · 2 h 30 min');
+    await md.getByRole('button',{name:'Chiudi'}).click();
+    await v.getByLabel('Seleziona lavoro del 17/11/2026').check();
+    await c.getByRole('button',{name:/✉️ Invia \(/}).click();
+    await expect(md).toContainText('2 giorni · 3 h 15 min');
+    expect(page.errors).toEqual([]);
+  });
+});
