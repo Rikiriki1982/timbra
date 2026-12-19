@@ -304,7 +304,13 @@ function vAltro(){const pend=isA()?Object.values(S.reqs).filter(q=>q.status==='p
 /* ---------- REPORT AZIENDE (Proprietario e Admin): ore dei lavori per chi paga, invio singolo o a selezione ---------- */
 const RQ=[['oggi','Oggi',0],['sett','Settimana',6],['mese','Mese',null]];
 const wDate=w=>w.date||ymd(new Date(w.start||w.t0||Date.now())),dS=dt=>dt.slice(8,10)+'/'+dt.slice(5,7),dL=dt=>dS(dt)+'/'+dt.slice(0,4);
-function repaList(){const y=S.ram||(S.ram=today().slice(0,7));return Object.values(S.work||{}).filter(w=>w.end&&wDate(w).slice(0,7)===y).sort((a,b)=>(b.start||0)-(a.start||0))}
+/* ticket chiusi con il rapporto (ore e materiale) ma senza un lavoro iniziato dalla Home: entrano nel Report aziende come lavori (id «t:»+ticket) */
+function repaTix(){const used=new Set();Object.values(S.work||{}).forEach(w=>wTix(w).forEach(i=>used.add(i)));
+ return Object.values(S.tix||{}).filter(t=>t.status==='Fatto'&&t.rep&&!t.mergedInto&&!t.interno&&!used.has(t.id)&&!isInt(t.cliente?.nome||'')).map(t=>{const r=t.rep,at=+r.at||+t.doneAt||0,c=cleanN(t.cliente?.nome),rs=cleanN(t.rsl?.nome),mt=(r.mat||[]).filter(m=>m&&m.d);
+  return{id:'t:'+t.id,tixId:t.id,virt:1,uid:r.by||(t.assignees||[])[0]||t.uid,date:at?ymd(new Date(at)):(t.due||today()),start:at,end:at||1,ms:(+r.min||0)*60000,
+   ...(rs?{rsl:rs,fin:c}:{cli:c}),tix:t.id,tixT:t.title,...(mt.length?{mat:{used:true,txt:mt.map(m=>m.d+(m.q&&+m.q!==1?' ×'+m.q:'')).join(', ')}}:{}),...(t.azInv?{inv:t.azInv}:{})}})}
+const repaAll=()=>[...Object.values(S.work||{}).filter(w=>w.end),...repaTix()];
+function repaList(){const y=S.ram||(S.ram=today().slice(0,7));return repaAll().filter(w=>wDate(w).slice(0,7)===y).sort((a,b)=>(b.start||0)-(a.start||0))}
 /* raggruppa per chi paga; i lavori senza cliente (es. ticket scelto senza cliente) stanno in «Senza cliente» */
 function repaGrp(L){const G=new Map();L.forEach(w=>{const p=wPayer(w),k=p?(w.rsl?'r:':'d:')+cliKey(p):'n:';if(!G.has(k))G.set(k,{nome:p||'Senza cliente',rsl:!!w.rsl,nc:!p,L:[]});G.get(k).L.push(w)});return G}
 /* lavori dello stesso cliente riuniti: una riga per giorno (e per cliente finale, se paga un reseller) con tutti i ticket, i tecnici e le ore sommate */
@@ -315,7 +321,7 @@ function repaDays(L,isR){const M=new Map();L.forEach(w=>{const k=wDate(w)+(isR?'
 function repaQuick(k){const L=repaList(),T=today(),n=RQ.find(x=>x[0]===k)[2];S.rq=k;S.rsel=new Set(L.filter(w=>n===null||wDate(w)>=addD(T,-n)).map(w=>w.id))}
 function vRepA(){if(!isA())return E('div',{});const L=repaList(),sel=S.rsel||(S.rsel=new Set());[...sel].forEach(i=>{if(!L.some(w=>w.id===i))sel.delete(i)});
  const G=repaGrp(L);
- const mos=[...new Set([today().slice(0,7),...Object.values(S.work||{}).map(wDate).map(d=>d.slice(0,7))])].sort().reverse(),
+ const mos=[...new Set([today().slice(0,7),...repaAll().map(wDate).map(d=>d.slice(0,7))])].sort().reverse(),
   msel=E('select',{style:'width:auto',onchange:()=>{S.ram=msel.value;S.rq=null;S.rsel=new Set();render()}},opts(mos.map(m=>[m,MESI[+m.slice(5)-1]+' '+m.slice(0,4)]),S.ram)),
   tot=msMin(L.filter(w=>sel.has(w.id)));
  const card=g=>{const ns=g.L.filter(w=>sel.has(w.id)),all=ns.length===g.L.length;
@@ -352,7 +358,7 @@ async function repaOne(g,co0){await clLoad();const hasCo=g.L.some(w=>coOf(w).len
  tx=E('textarea',{rows:6},(g.nc?'Buongiorno':'Gentile '+g.nome)+',\n\nin allegato il riepilogo dei lavori svolti ('+nGg(g.L,g.rsl)+', '+fmtMin(msMin(g.L))+').\n\nCordiali saluti'+(az?'\n'+az:'')),
  file=()=>new File([azPdf(g.nome,g.L,g.rsl,hasCo&&coB.checked)],fn,{type:'application/pdf'}),
  down=()=>{const a=E('a',{href:URL.createObjectURL(file()),download:fn});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
- mark=via=>{g.L.forEach(w=>run(db.doc('work/'+w.id).update({inv:{at:Date.now(),a:em.value.trim(),via,by:uid}})))};
+ mark=via=>{const inv={at:Date.now(),a:em.value.trim(),via,by:uid};g.L.forEach(w=>run(w.virt?db.doc('tix/'+w.tixId).update({azInv:inv}):db.doc('work/'+w.id).update({inv})))};
  modal('✉️ Report a '+g.nome,E('div',{},E('p',{class:'mu',style:'margin:0 0 8px'},nGg(g.L,g.rsl)+' · '+fmtMin(msMin(g.L))+' · PDF senza prezzi'),hasCo?E('label',{class:'tgl'},coB,'📍 Includi coordinate GPS (solo per questo invio)'):null,fld('Email',em),fld('Oggetto',sb),fld('Testo',tx)),
   [...(canShareF?[E('button',{class:'btn ok',onclick:async()=>{try{await navigator.share({files:[file()],title:sb.value,text:tx.value});mark('condivisione');close();toast('Report inviato')}catch(e){if(e&&e.name!=='AbortError')toast('Condivisione non riuscita: usa «Email»')}}},'📤 Condividi')]:[]),
    E('button',{class:'btn'+(canShareF?'':' ok'),onclick:()=>{down();const u='mailto:'+encodeURIComponent(em.value.trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(sb.value)+'&body='+encodeURIComponent(tx.value);setTimeout(()=>{location.href=u},600);mark('email');close();toast('PDF scaricato: allegalo alla email che si apre')}},'✉️ Email'),

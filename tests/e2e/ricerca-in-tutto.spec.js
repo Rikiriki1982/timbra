@@ -102,3 +102,26 @@ test.describe('Report aziende: lavori dello stesso cliente riuniti per giorno',(
     expect(page.errors).toEqual([]);
   });
 });
+test.describe('Report aziende: anche i ticket chiusi dalla pagina Ticket',()=>{
+  const at=Date.parse('2026-11-16T15:00:00+01:00');
+  const W=(id,date,min,extra)=>({coll:'work',id,data:{uid:ADMIN.id,date,t0:1,start:Date.parse(date+'T09:00:00+01:00'),ms:min*60000,end:Date.parse(date+'T12:00:00+01:00'),cli:'Comune di Garlasco',...extra}});
+  const TX=(id,title,extra)=>({coll:'tix',id,data:{uid:ADMIN.id,title,status:'Fatto',prio:'normale',due:'2026-11-16',assignees:[EMP.id],created:1,...extra}});
+  test.use({db:seed({docs:[company,W('w1','2026-11-16',60,{tix:'x2',tixT:'Antenna'}),
+    TX('x1','Router nuovo',{cliente:{nome:'Comune di Garlasco',email:''},rep:{min:45,by:EMP.id,at,mat:[{d:'Router',q:1}]}}),
+    TX('x2','Antenna',{cliente:{nome:'Comune di Garlasco',email:''},rep:{min:60,by:ADMIN.id,at}}),
+    TX('x3','Wifi bar',{cliente:{nome:'Bar Sport',email:''},rsl:{nome:'Rete Nord'},rep:{min:30,by:EMP.id,at}}),
+    TX('x4','Aperto',{status:'Fare',cliente:{nome:'Comune di Garlasco',email:''},rep:{min:99,by:EMP.id,at}})]})});
+  test('il ticket chiuso con le ore entra nel giorno del cliente, senza contare due volte',async({page})=>{
+    await page.clock.setFixedTime(new Date('2026-11-17T15:00:00+01:00'));await page.goto('/');
+    await page.locator('nav').getByRole('button',{name:'Report aziende'}).click();
+    const v=page.locator('#v'),md=page.locator('.md'),c=v.locator('.card',{hasText:'Comune di Garlasco'});
+    await expect(c.locator('.wr')).toHaveCount(1);
+    await expect(c.locator('.wr')).toContainText('Router nuovo + Antenna');
+    await expect(c.locator('.wr')).toContainText('1 h 45 min');                          // 60 del lavoro + 45 del ticket; x2 non conta due volte, x4 è aperto
+    await expect(v.locator('.card',{hasText:'Rete Nord'})).toContainText('Bar Sport');
+    await c.getByRole('button',{name:'Invia solo questo'}).click();
+    await md.getByRole('button',{name:'✉️ Email'}).click();
+    await expect.poll(async()=>(await page.fakeDb()).tables.docs.find(d=>d.id==='x1')?.data.azInv?.via).toBe('email');
+    expect(page.errors).toEqual([]);
+  });
+});
