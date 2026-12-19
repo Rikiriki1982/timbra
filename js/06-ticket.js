@@ -23,7 +23,7 @@ function tRow(t,o){o=o||{};tVis.push(t.id);const sl=S.tsel,on=!!sl&&sl.has(t.id)
  return E('div',{class:'tr '+k+(on?' sel':''),style:'--pc:'+p[1],onclick:()=>{if(sl){on?sl.delete(t.id):sl.add(t.id);render()}else tixPv(t)}},
   sl?E('input',{type:'checkbox',class:'ck',checked:on}):null,
   o.tm?E('div',{class:'ttm'},t.time||'—'):null,
-  E('div',{class:'tt'},...tHead(t,t.status==='Fatto'),meta?E('div',{class:'mu'},meta):null,ins?E('div',{class:'mu ins'},ins):null),
+  E('div',{class:'tt'},...tHead(t,t.status==='Fatto'),meta?E('div',{class:'mu'},meta):null,),
   t.prio&&t.prio!=='normale'?E('span',{class:'tag',style:'background:'+p[1]},p[0]):null,
   !sl&&t.status!=='Fatto'?E('button',{class:'btn gh sm',title:'Segna come fatto',onclick:e=>{e.stopPropagation();doneModal(t)}},'✓'):null,
   !sl&&t.status==='Fatto'&&tEd(t)?E('button',{class:'btn gh sm',title:'Ripristina',onclick:e=>{e.stopPropagation();run(setSt(t,'Fare'));toast('Ticket ripristinato')}},'↩'):null)}
@@ -90,19 +90,19 @@ const chkPart=(t,i)=>{const x=t.chk[i];return{...t,title:x.t,desc:x.d,doneAt:x.a
 const mapsUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(String(a||'').trim());
 function tixDetail(t){const k=tCls(t),p=PR[t.prio]||PR.normale,a=(t.assignees||[]).map(nm),can=isA()||t.uid===uid,
   ln=(l,v)=>v?E('div',{},E('span',{class:'mu'},l+': '),v):null;
- modal(E('span',{class:'tttl'},t.title),E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]),E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
+ modal(E('span',{class:'tttl'},t.title),E('div',{},E('div',{class:'row',style:'margin-bottom:6px'},t.prio&&t.prio!=='normale'?E('span',{class:'tag',style:'background:'+p[1]},'Urgenza: '+p[0]):null,E('span',{class:'tag tc '+k},TC[k]),E('span',{class:'tag'},{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[t.status]||t.status)),
    t.desc?E('p',{class:'tdesc'},t.desc):null,chkBox(t),t.audio&&voice?audioEl(t.audio):null,t.photo?E('img',{class:'ph',src:t.photo,onclick:()=>showPh(t.photo)}):null,fotoBox(t),
    t.interno?E('div',{style:'margin:4px 0'},intLbl()):null,
    t.cliente?.nome?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'🏢 Cliente: '),t.cliente.nome),E('button',{class:'btn gh sm',onclick:()=>cliHist(t.cliente.nome)},'📂 Storico del cliente')):null,
    t.addr?E('div',{class:'row',style:'margin:4px 0;align-items:center'},E('span',{},E('span',{class:'mu'},'📍 Indirizzo: '),t.addr),E('a',{class:'btn sm',href:mapsUrl(t.addr),target:'_blank',rel:'noopener',style:'text-decoration:none'},'🧭 Naviga')):null,
    ln(tMulti(t)?'Giorni':'Scadenza',t.due?fmtR(t,2)+durT(t):'nessuna'),ln('Inserito il',t.created?fmtI(t.created)+' da '+nm(t.uid):'da '+nm(t.uid)),
    ln('Assegnato a',a.length?a.join(', ')+((t.gnames||[]).length?' · gruppi: '+t.gnames.join(', '):''):''),clkCard(t),repView(t),t.status!=='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>lavModal(t,{back:1})},'✍️ Lavorazioni'),E('button',{class:'btn gh sm',onclick:()=>matModal(t,{back:1})},'📦 Materiale e seriali')):null,t.status==='Fatto'&&canRep(t)?E('div',{class:'row',style:'margin-top:6px'},E('button',{class:'btn gh sm',onclick:()=>doneModal(t)},t.rep?'✏️ Modifica materiale e ore':'🧰 Aggiungi materiale e ore'),E('button',{class:'btn gh sm',onclick:()=>tixSend(t)},'📄 Rapporto PDF al cliente')):null,
-   E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa','Fatto'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
+   t.status!=='Fatto'?E('button',{class:'btn ok tdone',onclick:()=>doneModal(t)},'→ Fatto'):null,E('div',{class:'row',style:'margin-top:10px'},...['Fare','Attesa'].filter(s=>s!==t.status).map(s=>E('button',{class:'btn gh sm',onclick:()=>{if(s==='Fatto')return doneModal(t);run(setSt(t,s));close()}},'→ '+{Fare:'Da fare',Attesa:'In attesa',Fatto:'Fatto'}[s])),
     S.staff[uid]?.calSync&&t.due?E('button',{class:'btn gh sm',onclick:()=>calModal(t)},'📅 Calendario'):null,
     canPost(t)?E('button',{class:'btn gh sm',onclick:()=>postModal(t)},'📅 Posticipa'):null,
     can?E('button',{class:'btn gh sm',onclick:()=>tixModal(t)},'✏️ Modifica'):null,
-    hist?.tix?E('button',{class:'btn gh sm',onclick:()=>tixHist(t)},'🕓 Storico modifiche'):null,
-    can?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina'):null)),[E('button',{class:'btn',onclick:close},'Chiudi')])}
+    hist?.tix?E('button',{class:'btn gh sm',onclick:()=>tixHist(t)},'🕓 Storico modifiche'):null),
+    can?E('div',{class:'tdel'},E('button',{class:'btn gh sm del',onclick:()=>ask('Eliminare il ticket?',()=>{run(db.doc('tix/'+t.id).delete());if(t.audio&&voice)voice.del(t.audio.path).catch(()=>{});fotoDelAll(t)})},'🗑 Elimina')):null),[E('button',{class:'btn',onclick:close},'Chiudi')])}
 
 /* storico modifiche del ticket (tabella tix_log, scritta dal database) */
 const TXF={cliente:'Cliente',interno:'Lavoro interno',title:'Titolo',desc:'Descrizione',addr:'Indirizzo',status:'Stato',prio:'Urgenza',due:'Scadenza',dal:'Primo giorno',time:'Ora',dur:'Durata',rem:'Promemoria',assignees:'Assegnato a',gnames:'Gruppi',photo:'Foto',foto:'Foto su Drive',audio:'Vocale',uid:'Inserito da',preventivo:'Preventivo',clk:'Cronometro',chk:'Spunte',rsl:'Reseller',gps:'Posizione'},
@@ -145,7 +145,7 @@ function bulkModal(ts){const bw={el:E('div',{class:'cw',style:'display:none'})},
     if(Object.keys(pt).length){ch++;ps.push(db.doc('tix/'+t.id).update(pt))}}
    if(!ch)return toast('Nessuna modifica scelta');run(Promise.all(ps));close();S.tsel=null;render();toast(ch+' ticket aggiornati ✅')}},'Applica')])}
 function tixLegend(){const c=k=>E('span',{class:'lgi'},E('i',{class:'tr '+k}),TC[k]);
- return E('details',{class:'card lg',open:S.tlg!==false,ontoggle:e=>{S.tlg=e.target.open}},E('summary',{},'🎨 Legenda colori'),E('div',{class:'mu',style:'margin:6px 0 4px'},'Sfondo = scadenza'),E('div',{class:'row'},['late','today','soon','week','far','none','done'].map(c)),
+ return E('details',{class:'card lg',open:S.tlg===true,ontoggle:e=>{S.tlg=e.target.open}},E('summary',{},'🎨 Legenda colori'),E('div',{class:'mu',style:'margin:6px 0 4px'},'Colore = scadenza (nell\'elenco è il bordo della scheda)'),E('div',{class:'row'},['late','today','soon','week','far','none','done'].map(c)),
   E('div',{class:'mu',style:'margin:8px 0 4px'},'Barra a sinistra e etichetta = urgenza (si sceglie quando crei il ticket)'),E('div',{class:'row'},PRK.map(k=>E('span',{class:'lgi'},E('i',{class:'bar',style:'background:'+PR[k][1]}),PR[k][0]))))}
 /* agenda: conflitti, anteprima giorno, archivio */
 const people=t=>(t.assignees&&t.assignees.length)?t.assignees:[t.uid],tdur=t=>+t.dur||60,
@@ -186,7 +186,7 @@ function tvSet(v){try{localStorage.setItem('tix_def',v)}catch(e){}toast('Vista p
 function vTix(){tVis=[];hidePv();const T=today(),sc=S.tv||(S.tv=tvDef()),vis=Object.values(S.tix).filter(t=>isA()||mineT(t,uid)),mine=vis.filter(t=>mineT(t,uid)),mo=isA()&&S.tmine,src=mo?mine:vis,
  op=src.filter(t=>t.status!=='Fatto').sort(tSort),arch=src.filter(t=>t.status==='Fatto').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)||(b.due||'').localeCompare(a.due||'')),
  sec=(title,items,o,empty)=>E('div',{style:'margin-top:12px'},E('b',{},title+' ('+items.length+')'),items.length?items.map(t=>tRow(t,o)):E('div',{class:'mu',style:'margin-top:4px'},empty||'Nessun ticket.'));
- const tabs=E('div',{class:'seg'},[['mese','📆 Agenda'],['oggi','☀️ Giornata'],['sett','🗓 Settimana'],['tutti','📋 Elenco'],['arch','🗄 Archivio ('+arch.length+')']].map(([k,l])=>E('button',{class:'btn sm '+(sc===k?'':'gh'),onclick:()=>{S.tv=k;render()}},l)));
+ const tabs=E('div',{class:'seg tvs'},[['mese','📆 Agenda'],['oggi','☀️ Giornata'],['sett','🗓 Settimana'],['tutti','📋 Elenco'],['arch','🗄 Archivio ('+arch.length+')']].map(([k,l])=>E('button',{class:'btn sm '+(sc===k?'':'gh'),onclick:()=>{S.tv=k;render()}},l)));
  const nav=(lbl,prev,next,reset)=>E('div',{class:'row sp',style:'margin:8px 0'},E('button',{class:'btn gh sm',onclick:prev},'◀'),E('b',{},lbl),E('div',{class:'row'},reset?E('button',{class:'btn gh sm',onclick:reset},'Oggi'):null,E('button',{class:'btn gh sm',onclick:next},'▶')));
  let body;
  if(sc==='oggi'){const m=mine.filter(t=>t.status!=='Fatto').sort(tSort),dd=S.days[uid+'_'+T],lv=reqsOn(uid,T)[0],od=m.filter(t=>t.due&&t.due<T&&!tWk(t,T)),td=m.filter(t=>tSee(t,T));
@@ -216,8 +216,8 @@ function vTix(){tVis=[];hidePv();const T=today(),sc=S.tv||(S.tv=tvDef()),vis=Obj
  else if(sc==='arch')body=E('div',{},E('p',{class:'mu',style:'margin:8px 0'},'I ticket completati si nascondono dall\'agenda e restano qui. Tocca ↩ per riportarne uno tra quelli attivi.'),arch.length?arch.map(t=>tRow(t,{arch:1})):E('div',{class:'card mu'},'Archivio vuoto.'));
  else body=E('div',{},...[['Fare','🔵 Da fare'],['Attesa','🟡 In attesa']].map(([s,lb])=>sec(lb,op.filter(t=>t.status===s))));
  const bar=S.tsel?tixBar():null,gk=new Map();if(sc!=='arch')op.filter(tEd).forEach(t=>{const k=tKey(t);if(k!=='|'){if(!gk.has(k))gk.set(k,[]);gk.get(k).push(t)}});
- const sug=[...gk.values()].filter(l=>l.length>1).slice(0,3).map(l=>E('div',{class:'card sug'},E('span',{},E('b',{},tPay(l[0])),' ha '+l.length+' ticket aperti. Vuoi farne uno solo?'),E('button',{class:'btn sm',onclick:()=>mergeModal(l)},'🔗 Unisci')));
- return E('div',{style:S.tsel?'padding-bottom:70px':''},E('div',{class:'row sp'},E('h2',{},'Ticket & interventi'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tsel=S.tsel?null:new Set();render()}},S.tsel?'✕ Fine selezione':'☑ Seleziona'),voice?.capisci?E('button',{class:'btn gh sm',onclick:()=>dtModal()},'🎤 Detta'):null,E('button',{class:'btn sm',onclick:()=>tixModal()},'+ Nuovo'))),tabs,E('div',{class:'trow'},isA()&&sc!=='oggi'?E('label',{class:'tgl'},E('input',{type:'checkbox',checked:!!S.tmine,onchange:e=>{S.tmine=e.target.checked;render()}}),'Solo i miei'):E('span',{}),E('span',{class:'tlk'},TVS.some(x=>x[0]===sc)?(tvDef()===sc?E('span',{class:'mu'},'📌 Vista predefinita'):E('a',{href:'#',onclick:e=>{e.preventDefault();tvSet(sc)}},'📌 Rendi predefinita')):null,isA()?E('button',{class:'btn gh sm',onclick:()=>{S.tab='cli';S.cli=null;render()}},'👥 Clienti'):null,isA()?E('a',{class:'btn gh sm',href:'preventivi/',style:'text-decoration:none'},'📄 Preventivi'):null)),...sug,sc==='mese'||sc==='arch'?null:tixLegend(),body,bar)}
+ const sgl=[...gk.values()].filter(l=>l.length>1).slice(0,3),sug=sgl.length?[E('div',{class:'card sug'},E('div',{class:'sgh'},sgl.length>1?'Questi clienti hanno più ticket aperti. Vuoi farne uno solo?':'Vuoi farne uno solo?'),...sgl.map(l=>E('div',{class:'sgr'},E('span',{},E('b',{},tPay(l[0])),' ha '+l.length+' ticket aperti'),E('button',{class:'btn sm',onclick:()=>mergeModal(l)},'🔗 Unisci'))))]:[];
+ return E('div',{style:S.tsel?'padding-bottom:70px':''},E('div',{class:'row sp'},E('h2',{},'Ticket & interventi'),E('div',{class:'row'},E('button',{class:'btn gh sm',onclick:()=>{S.tsel=S.tsel?null:new Set();render()}},S.tsel?'✕ Fine selezione':'☑ Seleziona'),voice?.capisci?E('button',{class:'btn gh sm',onclick:()=>dtModal()},'🎤 Detta'):null,E('button',{class:'btn sm',onclick:()=>tixModal()},'+ Nuovo'))),tabs,E('div',{class:'trow'},isA()&&sc!=='oggi'?E('label',{class:'tgl'},E('input',{type:'checkbox',checked:!!S.tmine,onchange:e=>{S.tmine=e.target.checked;render()}}),'Solo i miei'):E('span',{}),E('span',{class:'tlk'},TVS.some(x=>x[0]===sc)?(tvDef()===sc?E('span',{class:'mu'},'📌 Vista predefinita'):E('a',{href:'#',onclick:e=>{e.preventDefault();tvSet(sc)}},'📌 Rendi predefinita')):null,isA()?E('button',{class:'btn gh sm',onclick:()=>{S.tab='cli';S.cli=null;render()}},'👥 Clienti'):null)),...sug,sc==='mese'||sc==='arch'?null:tixLegend(),body,bar)}
 function vRep(){const csvR=[],u=!isA()?uid:repIds().includes(S.sel||uid)?S.sel||uid:repIds()[0]||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),r=calc(u,y,mo),n=new Date(y,mo+1,0).getDate(),rows=[];
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,mo,i)),d=S.days[u+'_'+dt],pd=pDay(u,dt);if(d||pd.h){const s=sE(u,dt),pc=pd.h?f1(pd.h)+' h · '+pd.t:'';
   rows.push(d?[dt,rShow(d.in,rIn,d),rShow(d.out,rOut,d),d.pause||0,f1(net(d)),f1(Math.min(net(d),s)),f1(ot(net(d),s)),pc]:[dt,'','','','','','',pc]);
@@ -716,7 +716,7 @@ async function fotoAdd(t,files){files=[...(files||[])].filter(f=>f&&(/^image\//.
 const fotoMem=new Map(),fotoGet=(id,op)=>{const k=op+id;if(!fotoMem.has(k))fotoMem.set(k,gdrive(op,{id}).then(j=>'data:'+(j.m||'image/jpeg')+';base64,'+j.b).catch(e=>{fotoMem.delete(k);throw e}));return fotoMem.get(k)};
 async function fotoBig(id){modal('Foto',E('p',{class:'mu',id:'fbig'},'⏳ Scarico la foto da Google Drive…'),[cancel()]);try{const u=await fotoGet(id,'get'),p=document.getElementById('fbig');if(p)p.replaceWith(E('img',{src:u,style:'width:100%;border-radius:10px'}))}catch(e){const p=document.getElementById('fbig');if(p)p.textContent='⚠️ '+e.message}}
 function fotoBox(t){const cfg=fotoCfg(),list=()=>Array.isArray((S.tix[t.id]||t).foto)?(S.tix[t.id]||t).foto:[];
- if(!cfg&&!list().length)return role==='super'?E('div',{style:'margin:6px 0'},E('button',{class:'btn gh sm',onclick:()=>fotoSetup()},'📷 Collega Google Drive per le foto')):null;
+ if(!cfg&&!list().length)return null;
  const canAdd=isA()||mineT(t,uid),box=E('div',{class:'fbox',style:'margin:8px 0'}),inp=E('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:()=>{const f=[...inp.files];inp.value='';fotoAdd(S.tix[t.id]||t,f)}}),
   cam=E('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',onchange:()=>{const f=[...cam.files];cam.value='';fotoAdd(S.tix[t.id]||t,f)}});
  box.re=async()=>{const L=list(),wait=(await FQ.all().catch(()=>[])).filter(x=>x.t===t.id).length;
