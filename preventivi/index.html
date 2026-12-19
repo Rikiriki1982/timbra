@@ -214,6 +214,31 @@ nav.tabs button{min-height:44px;padding:9px 14px}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 label.f select,select.inp,select{min-height:44px}
 .chk{min-height:44px}.chk input[type=checkbox],input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none;cursor:pointer}
+/* revisione grafica 19/12/2026 (Hallmark + Unslop) */
+.panel h2{text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink);font-weight:700}
+details.more{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+details.more>summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
+details.more>.grid{margin-top:4px}
+#bMore{display:none}
+@media (max-width:700px){
+  .top-in{gap:8px;padding:8px 12px}
+  #bBack{order:0}.brand{order:1;flex:1;min-width:0;font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand small{display:none}
+  #quoteActions{order:2;margin-left:0;flex-wrap:nowrap}
+  #quoteActions .btn:not(#bSave):not(#bMore){display:none}
+  #bMore{display:inline-flex;align-items:center;justify-content:center;min-width:44px;font-size:20px;line-height:1}
+  header.top.mopen #quoteActions{flex-wrap:wrap;justify-content:flex-end;width:100%}
+  header.top.mopen #quoteActions .btn:not(#bSave):not(#bMore){display:inline-flex}
+  nav.tabs{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav.tabs::-webkit-scrollbar{display:none}nav.tabs button{flex:none}
+}
+@media (max-width:520px){
+  .row-card{grid-template-columns:52px minmax(0,1fr);padding:8px}
+  .thumb{width:52px;height:52px;font-size:10px}
+  .row-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .row-fields input.c2,.row-fields .c4,.row-fields .c6{grid-column:1/-1}
+  .row-fields label.f{grid-column:span 2}
+  .row-fields label.f:has([data-k=qta]),.row-fields label.f:has([data-k=um]){grid-column:span 1}
+  .row-fields .inp{font-size:15px;padding:8px}
+}
 </style>
 </head>
 <body>
@@ -234,6 +259,7 @@ label.f select,select.inp,select{min-height:44px}
       <button class="btn" id="bPrint">Stampa</button>
       <button class="btn" id="bMail" title="Invia il PDF al cliente">✉️ Invia</button>
       <button class="btn primary" id="bSave">Salva PDF</button>
+      <button class="btn" id="bMore" type="button" aria-label="Altre azioni" aria-expanded="false">⋯</button>
     </div>
   </div>
 </header>
@@ -251,13 +277,15 @@ label.f select,select.inp,select{min-height:44px}
      <label class="f">Numero preventivo<input id="q_numero"></label>
      <label class="f">Data<input id="q_data" type="date"></label>
      <label class="f">Validità (giorni)<input id="q_validita" type="number" min="0"></label>
-     <label class="f">Revisione<input id="q_rev" placeholder="es. Rev. 1"></label>
      <div class="full" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)"><span>Stato del preventivo</span><div class="stato-bar"><select id="q_stato" class="inp" style="width:auto"><option value="bozza">📝 Bozza</option><option value="inviato">📤 Inviato</option><option value="accettato">✅ Accettato</option><option value="rifiutato">❌ Rifiutato</option></select><span id="statoInfo" class="muted" style="font-size:12.5px"></span><span class="sp" style="flex:1"></span><button class="btn small" id="bTicket" type="button" hidden>🎫 Crea ticket</button></div></div>
      <label class="f full">Oggetto del preventivo<textarea id="q_oggetto" rows="2"></textarea></label>
-     <label class="f full only-lavoro">Titolo della tabella<input id="q_titoloTab" placeholder="es. PREVENTIVO ESTENSIONE TVCC"></label>
-     <label class="f only-lavoro">Modello documento<select id="q_layout"><option value="lumia">Tabella</option><option value="classico">Classico</option></select></label>
-     <label class="chk only-lavoro" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="q_dataTab"> Data nella prima riga della tabella</label>
     </div>
+    <details class="more"><summary>Altre opzioni</summary><div class="grid">
+     <label class="f">Revisione<input id="q_rev" placeholder="es. Rev. 1"></label>
+     <label class="f only-lavoro">Modello documento<select id="q_layout"><option value="lumia">Tabella</option><option value="classico">Classico</option></select></label>
+     <label class="f full only-lavoro">Titolo della tabella<input id="q_titoloTab" placeholder="es. PREVENTIVO ESTENSIONE TVCC"></label>
+     <label class="chk full only-lavoro"><input type="checkbox" id="q_dataTab"> Data nella prima riga della tabella</label>
+    </div></details>
    </div>
 
    <div class="panel">
@@ -277,7 +305,7 @@ label.f select,select.inp,select{min-height:44px}
      <label class="f">Codice SDI<input id="c_sdi"></label>
      <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="c_sdiVis"> Codice SDI visibile nel PDF</label>
     </div>
-    <p class="hint" id="viesMsg">Scrivi il nome e premi «🔎 Cerca» (Comuni ed enti pubblici: dall'indice ufficiale IPA con P.IVA, sede, PEC e codice SDI) oppure inserisci la partita IVA e premi «Cerca dati» (registro europeo VIES). Non conosci la P.IVA? <a id="lnkPiva" href="https://www.google.com/search?q=partita+iva" target="_blank" rel="noopener">Cercala su Google</a>.</p>
+    <p class="hint" id="viesMsg">«🔎 Cerca» trova enti pubblici per nome, «Cerca dati» trova aziende per partita IVA. <a id="lnkPiva" href="https://www.google.com/search?q=partita+iva" target="_blank" rel="noopener">P.IVA su Google</a></p>
    </div>
 
    <div class="panel only-lavoro">
@@ -296,12 +324,14 @@ label.f select,select.inp,select{min-height:44px}
     <div class="grid">
      <label class="f">Sconto sul totale<div style="display:flex;gap:6px"><input id="q_sconto" type="number" min="0" step="0.01" class="inp"><select id="q_scontoTipo" class="inp" style="width:auto"><option value="%">%</option><option value="€">€</option></select></div></label>
      <label class="f">Aliquota IVA %<input id="q_iva" type="number" min="0" step="0.5"></label>
+    </div>
+    <details class="more"><summary>Altre opzioni</summary><div class="grid">
      <label class="f">Arrotonda totale a<select id="q_arr"><option value="0">Nessun arrotondamento</option><option value="1">1 €</option><option value="10">10 €</option><option value="50">50 €</option><option value="100">100 €</option></select></label>
      <label class="f">Totale finale<select id="q_totIva"><option value="piu">Imponibile «+iva»</option><option value="dettaglio">Imponibile, IVA e totale</option></select></label>
      <label class="f">Mostra (modello classico)<select id="q_show"><option value="all">Prezzo unitario e totale riga</option><option value="tot">Solo totale riga</option><option value="none">Solo totale finale</option></select></label>
      <label class="chk full"><input type="checkbox" id="q_showImg"> Mostra immagini nel documento</label>
      <label class="chk full"><input type="checkbox" id="q_showListino"> Mostra prezzo di listino barrato sulle voci scontate</label>
-    </div>
+    </div></details>
    </div>
 
    <div class="panel only-lavoro">
@@ -442,6 +472,8 @@ label.f select,select.inp,select{min-height:44px}
 <script src="../js/lib/supabase.min.js?v=2.45.4"></script>
 <script src="listino.js"></script>
 <script src="boot.js"></script>
+<script>/* telefono: «⋯» mostra Nuovo, Apri PDF, Stampa e Invia */
+document.getElementById("bMore").onclick=e=>{const h=document.querySelector("header.top"),o=h.classList.toggle("mopen");e.currentTarget.setAttribute("aria-expanded",o)};document.getElementById("quoteActions").addEventListener("click",e=>{if(e.target.closest(".btn")&&e.target.id!=="bMore")document.querySelector("header.top").classList.remove("mopen")});</script>
 
 </body>
 </html>
