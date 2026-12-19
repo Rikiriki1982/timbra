@@ -17,9 +17,9 @@ test('tolleranza: 9:10 conta 9:00, 17:50 conta 18:00, oltre vale l\'orario reale
   await page.locator('nav').getByRole('button',{name:'Report timbrature'}).click();
   await page.locator('select.sel').selectOption(EMP.id);
   const tab=page.locator('table').first();
-  await expect(tab.locator('tr',{hasText:'2026-11-17'})).toContainText('09:00 (reale 09:10)18:00 (reale 17:50)6088');
-  await expect(tab.locator('tr',{hasText:'2026-11-18'})).toContainText('09:1117:49607,63');
-  await expect(tab.locator('tr',{hasText:'2026-11-19'})).toContainText('09:00 (reale 09:05)16:00 (reale 15:55)606');
+  await expect(tab.locator('tr',{hasText:'mar 17/11'})).toContainText('09:00 (reale 09:10)18:00 (reale 17:50)6088');
+  await expect(tab.locator('tr',{hasText:'mer 18/11'})).toContainText('09:1117:49607,63');
+  await expect(tab.locator('tr',{hasText:'gio 19/11'})).toContainText('09:00 (reale 09:05)16:00 (reale 15:55)606');
   await expect(page.locator('main')).toContainText('tolleranza entrata 10 min, tolleranza uscita 10 min');
 
   // le impostazioni in Team

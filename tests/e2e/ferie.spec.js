@@ -12,7 +12,7 @@ test('richiesta ferie del dipendente e approvazione del titolare',async({page})=
   await md.locator('input[type=date]').nth(0).fill('2026-12-01');
   await md.locator('input[type=date]').nth(1).fill('2026-12-02');
   await md.getByRole('button',{name:'Invia'}).click();
-  await expect(page.locator('main')).toContainText('2026-12-01 → 2026-12-02 · totale 16 h');
+  await expect(page.locator('main')).toContainText('mar 01/12 → mer 02/12 · totale 16 h');
   await expect(page.locator('main')).toContainText('In attesa');
   const req=()=>page.fakeDb().then(s=>s.tables.docs.filter(d=>d.coll==='reqs'));
   expect(await req()).toHaveLength(1);

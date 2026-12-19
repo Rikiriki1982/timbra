@@ -17,11 +17,11 @@ test('colonna permessi nel report e giornata con orario conteggiato',async({page
   await page.locator('select.sel').selectOption(EMP.id);
   const tab=page.locator('table').first();
   await expect(tab.locator('th').last()).toHaveText('Permessi');
-  await expect(tab.locator('tr',{hasText:'2026-11-18'})).toContainText('2 h · Visita medica');
+  await expect(tab.locator('tr',{hasText:'mer 18/11'})).toContainText('2 h · Visita medica');
   // giornata intera di permesso, senza timbrature: compare lo stesso
-  await expect(tab.locator('tr',{hasText:'2026-11-20'})).toContainText('8 h · ROL');
+  await expect(tab.locator('tr',{hasText:'ven 20/11'})).toContainText('8 h · ROL');
   // giovedì 19: 09:00 → 18:22 conta 18:20 → 8,33 h, straordinario 0
-  await expect(tab.locator('tr',{hasText:'2026-11-19'})).toContainText('18:20 (reale 18:22)608,3380');
+  await expect(tab.locator('tr',{hasText:'gio 19/11'})).toContainText('18:20 (reale 18:22)608,3380');
   await expect(page.locator('main')).toContainText('8,33 h = 8 h 20 min');
 
   await page.locator('nav').getByRole('button',{name:'Calendario'}).click();
