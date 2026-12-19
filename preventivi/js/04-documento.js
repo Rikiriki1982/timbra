@@ -167,7 +167,7 @@ function fitSheet(){
   if(h)document.documentElement.style.setProperty("--hh",h.offsetHeight+"px");
   if(!w||!s||!w.clientWidth)return;
   s.style.zoom="";
-  if(WIDE.matches){const z=Math.min(1,(w.clientWidth-4)/s.offsetWidth);if(z<1)s.style.zoom=z.toFixed(3)}
+  {const z=Math.min(1,(w.clientWidth-4)/s.offsetWidth);if(z<1)s.style.zoom=z.toFixed(3)}
 }
 function pvTarget(f){
   const m=/^(r|conn|voip):(\d+):(\w+)$/.exec(f||"");
