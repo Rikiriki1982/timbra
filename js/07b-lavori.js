@@ -184,7 +184,7 @@ function vHome(){const n=new Date(),d=S.days[uid+'_'+today()],nh=reqsOn(uid,toda
   rslOn()&&!matchMedia('(min-width:900px)').matches?E('button',{class:'hwide hcr',onclick:()=>$('#hsec')?.scrollIntoView({behavior:'smooth',block:'start'})},w?'⏱️ Vai al lavoro in corso ↓':'📍 Timbra per cliente o reseller ↓'):null,
   P('canPunch')?E('button',{class:'hwide hgh',onclick:()=>ed?editDay(uid,today()):chgModal(today())},ed?'✏️ Modifica timbratura di oggi':'✏️ Chiedi una modifica di oggi'):null);
  if(!rslOn())return E('div',{class:'home'},E('div',{class:'ha'},timb),E('div',{class:'hc'},hTix()));
- return E('div',{class:'home h3'},E('div',{class:'ha'},timb),E('div',{class:'hb'},w?vWork(w):vPick()),E('div',{class:'hc'},hTix()))}
+ return E('div',{class:'home h3'+(w?'':' hr')},E('div',{class:'ha'},timb),E('div',{class:'hb'},w?vWork(w):vPick()),E('div',{class:'hc'},hTix()))}
 /* Home: ticket da fare oggi (anche scaduti) e ticket recenti; un tocco apre l'anteprima con «🧭 Naviga».
    Il dipendente vede i suoi, Proprietario/Admin quelli di tutti */
 function hTix(){tVis=[];const T=today(),vis=Object.values(S.tix||{}).filter(t=>isA()||mineT(t,uid)),
@@ -195,7 +195,7 @@ function hTix(){tVis=[];const T=today(),vis=Object.values(S.tix||{}).filter(t=>i
  return E('div',{class:'card',id:'htix'},E('div',{class:'row sp'},E('h3',{style:'margin:0'},'🎫 Ticket'),E('button',{class:'btn gh sm',onclick:()=>{S.tab='tix';render()}},'Vedi tutti')),
   sec('📋 Da fare oggi',da,{tm:1,noDate:0,dt:T},'Oggi non hai ticket da fare 🎉'),
   sec('🕓 Recenti',rc,{},'Nessun ticket recente.'),
-  E('p',{class:'mu',style:'margin:6px 0 0'},'Tocca un ticket per l\'anteprima: da lì «🧭 Naviga», «📅 Posticipa» o «Apri».'))}
+  E('p',{class:'mu',style:'margin:6px 0 0'},'Tocca un ticket per Naviga, Posticipa o Apri.'))}
 const hmsN=n=>hm(n)+':'+pad(n.getSeconds());
 setInterval(()=>{const c=document.getElementById('clk');if(c)c.textContent=hmsN(new Date())},1000);
 
@@ -260,7 +260,7 @@ function hsBody(st,draw){const out=[E('h3',{},'📍 Timbra per cliente o reselle
  const list=()=>{const q=st.q.trim(),r=[];if(!CL){res.replaceChildren(E('p',{class:'mu'},'⏳ Carico i clienti…'));return}
   const base=st.rsl?clFin(st.rsl):CL.filter(c=>!isInt(c.nome)),M=base.filter(c=>hitN(c.nome,q)),it=c=>hsItem(c,q,st,draw);
   if(!q&&!st.rsl){const R=hsRecent();if(R.length)r.push(E('div',{class:'hgrp'},'Usati di recente'),E('div',{class:'hres'},...R.map(it)));
-   r.push(E('p',{class:'hint2'},'Tocca un nome: vedi la scheda e poi premi «Scegli». Bastano 2 lettere: «fa» trova Farmacia e Fast Moto, «fc» trova Farmacia Centrale.'))}
+   r.push(E('p',{class:'hint2'},'Bastano 2 lettere: «fc» trova Farmacia Centrale.'))}
   else{if(st.rsl&&!q)r.push(E('div',{class:'hres'},E('button',{type:'button',class:'hit',onclick:()=>{st.who='';st.tx=[];hsAuto(st);draw()}},E('span',{class:'hic'},'➖'),E('span',{class:'t'},E('b',{},'Senza cliente finale'),E('small',{},'Il lavoro va solo a '+st.rsl)))));
    [['r','Reseller'],['d','Clienti diretti'],['f',st.rsl?'Suoi clienti finali':'Clienti finali (sotto un reseller)']].forEach(([t,l])=>{const X=M.filter(c=>cTyp(c)===t);if(X.length)r.push(E('div',{class:'hgrp'},l+' · '+X.length),E('div',{class:'hres'},...X.slice(0,30).map(it)))});
    if(q&&!M.length){const A=CL.filter(c=>!isInt(c.nome)&&hitAll(cAllTxt(c),q)),T=nrmW(q).join('').length>=2?tFind(q):[];

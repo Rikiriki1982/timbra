@@ -184,9 +184,31 @@ summary{padding-block:10px}.tgl{min-height:44px}
 .chk.on{opacity:.75}.chk:disabled{cursor:default}
 .ch.gg3{grid-template-columns:1fr}
 .chkx{font-size:22px;line-height:1.1}.chkt{display:flex;flex-direction:column;gap:2px;flex:1}.chkt .mu{font-size:14px}
+/* grafica rivista 19/12/2026 (Hallmark + Unslop): schede ticket scure con colore leggero, contrasti, icone in alto */
+html{overflow-x:clip}
+header h1{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:clamp(16px,4.6vw,20px)}
+header .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;flex:none}
+header .badge .n{margin-left:4px;font-size:13px;font-weight:800}
+.tr:not(.mc){color:var(--tx);border-color:var(--bd)}
+.tr.late:not(.mc){background:color-mix(in srgb,#ff6b6b 26%,var(--card));border-color:#ff6b6b99}
+.tr.today:not(.mc){background:var(--card2);border-color:#ffa94d}
+.tr.soon:not(.mc){background:var(--card2);border-color:#ffe06680}
+.tr.week:not(.mc){background:var(--card2);border-color:#74c0fc80}
+.tr.none:not(.mc){background:var(--card2)}
+.tr.done:not(.mc){background:var(--card2);border-color:#69db7c80}
+.tr:not(.mc) .mu{color:var(--mu);opacity:1}
+.ttm{font-size:15px;color:var(--tx);font-variant-numeric:tabular-nums}
+.btn,.hcr,.seg .btn:not(.gh){background:#1a72c2}
+.btn.ok,.hx .btn.ok{background:#17845a}.btn.er,.hx .btn.er{background:#c63a3a}
+nav i,.tile .nb{background:#c63a3a}nav i.bl{background:#1a72c2}
+.tag{background:#4d5b78}
+.cell em{background:#17845a}.mc.now .dn span,.cell.today span{background:#1a72c2}
+.hx .big .btn:disabled{background:transparent;color:#9fb3d6;border:1.5px dashed #ffffff4d;opacity:1;cursor:not-allowed}
+@media(min-width:900px){.home.h3.hr{grid-template-areas:"a c" "b c";grid-template-rows:auto 1fr}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<header><div class="hl"><img id="logo" alt="" hidden><div><h1>Timbra</h1><small id="who"></small></div></div><span style="display:flex;gap:8px;align-items:center;flex:none"><button class="aa" id="aa" onclick="aaNext()" aria-label="Grandezza del testo">A+</button><a class="badge" id="msgb" href="messaggi/" title="Messaggi" style="color:#fff;text-decoration:none;font-size:15px;white-space:nowrap">💬</a><button class="badge" id="bell" onclick="notifPanel()" style="border:0;color:#fff;cursor:pointer;font-size:15px">🔔</button><span class="badge" id="role"></span></span></header>
+<header><div class="hl"><img id="logo" alt="" hidden><div><h1>Timbra</h1><small id="who"></small></div></div><span style="display:flex;gap:6px;align-items:center;flex:none"><button class="aa" id="aa" onclick="aaNext()" aria-label="Grandezza del testo">A+</button><a class="badge" id="msgb" href="messaggi/" title="Messaggi" aria-label="Messaggi" style="color:#fff;text-decoration:none;white-space:nowrap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4z"/></svg></a><button class="badge" id="bell" onclick="notifPanel()" aria-label="Notifiche" style="border:0;color:#fff;cursor:pointer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button><span class="badge" id="role"></span></span></header>
 <div id="inst"></div>
 <main id="v"><div class="card mu">Caricamento…</div></main>
 <nav id="nav"></nav><div id="toast"></div>
-<script src="js/01-collegamento.js?v=20261218e"></script><script src="js/02-base.js?v=20261218e"></script><script src="js/03-azioni.js?v=20261218e"></script><script src="js/04-pdf.js?v=20261218e"></script><script src="js/05-viste.js?v=20261218e"></script><script src="js/06-ticket.js?v=20261218e"></script><script src="js/07-impostazioni.js?v=20261218e"></script><script src="js/07b-lavori.js?v=20261218e"></script><script src="js/08-avvio.js?v=20261218e"></script></body></html>
+<script src="js/01-collegamento.js?v=20261219"></script><script src="js/02-base.js?v=20261219"></script><script src="js/03-azioni.js?v=20261219"></script><script src="js/04-pdf.js?v=20261219"></script><script src="js/05-viste.js?v=20261219"></script><script src="js/06-ticket.js?v=20261219"></script><script src="js/07-impostazioni.js?v=20261219"></script><script src="js/07b-lavori.js?v=20261219"></script><script src="js/08-avvio.js?v=20261219"></script></body></html>

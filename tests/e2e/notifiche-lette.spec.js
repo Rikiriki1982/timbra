@@ -11,11 +11,11 @@ test('vecchie, ticket e risposte si segnano lette da sole',async({page})=>{
   await page.goto('/');
   const read=()=>page.fakeDb().then(s=>Object.fromEntries(s.tables.notifications.map(x=>[x.id,x.read])));
   await expect.poll(read).toEqual({a:false,b:false,c:true});                 // più vecchia di 7 giorni
-  await expect(page.locator('#bell')).toHaveText('🔔 2');
+  await expect(page.locator('#bell')).toHaveText('2');
   await page.locator('nav').getByRole('button',{name:'Ticket'}).click();
   await expect.poll(read).toEqual({a:true,b:false,c:true});
   await page.locator('nav').getByRole('button',{name:/Richieste/}).click();
   await expect.poll(read).toEqual({a:true,b:true,c:true});
-  await expect(page.locator('#bell')).toHaveText('🔔');
+  await expect(page.locator('#bell')).toHaveText('');
   expect(page.errors).toEqual([]);
 });
