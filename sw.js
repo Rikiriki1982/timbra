@@ -1,7 +1,7 @@
 // Service worker: l'app resta apribile anche offline. Rete per prima, cache come riserva.
 // Memorizza solo i file dell'app (stessa origine), mai le chiamate a Supabase.
-const C = 'ptp-pages41';
-const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '07b-lavori', '08-avvio'].map(f => './js/' + f + '.js?v=20261219d');
+const C = 'ptp-pages42';
+const JS = ['01-collegamento', '02-base', '03-azioni', '04-pdf', '05-viste', '06-ticket', '07-impostazioni', '07b-lavori', '08-avvio'].map(f => './js/' + f + '.js?v=20261221');
 // libreria del database dentro l'app (non da un sito esterno): così l'app si apre anche senza internet
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './js/lib/supabase.min.js?v=2.45.4', ...JS];
 self.addEventListener('install', e => {
@@ -36,21 +36,34 @@ self.addEventListener('fetch', e => {
 });
 
 // Notifiche push (arrivano anche ad app chiusa)
+// iPhone: ogni push DEVE mostrare una notifica. Se per 3 volte non la mostra (app aperta o già timbrato),
+// iOS toglie in silenzio il permesso e le notifiche non arrivano più ad app chiusa.
+const UA = self.navigator.userAgent || '';
+let IOS = /iphone|ipad|ipod/i.test(UA) || (/macintosh/i.test(UA) && /safari/i.test(UA) && !/chrome|chromium|edg|firefox/i.test(UA));
+const OPZ = d => ({
+  body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png',
+  tag: d.tag || 'presenze', renotify: true, requireInteraction: true, silent: false,
+  vibrate: [400, 150, 400, 150, 800], timestamp: Date.now(), data: { url: d.url || './' }
+});
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(
-    giaTimbrato(d.tag).then(gia => gia ? chiudi(d.tag) : self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
-      const v = l.filter(c => c.visibilityState === 'visible');
-      if (v.length) { v.forEach(c => c.postMessage({ type: 'push', title: d.title, body: d.body, tag: d.tag })); return; } // app aperta: avviso dentro l'app
-      return self.registration.showNotification(d.title || 'Presenze & Ticket Pro', {
-        body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png',
-        tag: d.tag || 'presenze', renotify: true, requireInteraction: true, silent: false,
-        vibrate: [400, 150, 400, 150, 800], timestamp: Date.now(), data: { url: d.url || './' }
-      });
-    }))
-  );
+  e.waitUntil(gestisciPush(d));
 });
+async function gestisciPush(d) {
+  const titolo = d.title || 'Presenze & Ticket Pro';
+  if (await giaTimbrato(d.tag)) {
+    await chiudi(d.tag);
+    // su iPhone una notifica va mostrata comunque: la mostriamo e la togliamo subito
+    if (IOS) { await self.registration.showNotification(titolo, Object.assign(OPZ(d), { requireInteraction: false, silent: true })); await chiudi(d.tag || 'presenze'); }
+    return;
+  }
+  const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+  const v = l.filter(c => c.visibilityState === 'visible');
+  v.forEach(c => c.postMessage({ type: 'push', title: d.title, body: d.body, tag: d.tag }));   // app aperta: avviso anche dentro l'app
+  if (v.length && !IOS) return;   // Android/PC con l'app davanti: basta l'avviso dentro l'app
+  return self.registration.showNotification(titolo, OPZ(d));
+}
 // promemoria «Timbra l'entrata/uscita» arrivato quando su questo telefono si è già timbrato (l'app lo segna in ptp-stato): non lo mostriamo
 function giaTimbrato(tag) {
   if (tag !== 'in' && tag !== 'out') return Promise.resolve(false);

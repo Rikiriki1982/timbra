@@ -69,3 +69,23 @@ test.describe('già timbrato',()=>{
     expect(page.errors).toEqual([]);
   });
 });
+
+// iPhone: ogni notifica push deve comparire (anche con l'app aperta o già timbrato), altrimenti iOS toglie le notifiche
+test.describe('iPhone: notifica sempre mostrata',()=>{
+  test.use({serviceWorkers:'allow',db:seed({as:EMP,docs:[doc('days',EMP.id+'_'+oggi,{uid:EMP.id,date:oggi,in:'08:58',out:'',pause:0,in_src:'server'})]})});
+  test('con l\'app aperta il promemoria compare anche come notifica',async({page,context})=>{
+    const sw=context.serviceWorkers()[0]?Promise.resolve(context.serviceWorkers()[0]):context.waitForEvent('serviceworker');
+    await page.goto('/');
+    await expect(page.locator('main')).toBeVisible();
+    await expect.poll(()=>page.evaluate(async()=>{const r=await (await caches.open('ptp-stato')).match('stato');return r?r.json():null})).toEqual({date:oggi,in:true,out:false});
+    const w=await sw;
+    expect(await w.evaluate(()=>IOS)).toBe(false);                       // su questo browser di prova (Chrome)…
+    await w.evaluate(()=>{IOS=true});                                      // …facciamo finta di essere un iPhone
+    const shown=await w.evaluate(async()=>{const t=[];self.registration.showNotification=(a,b)=>{t.push(b.tag);return Promise.resolve()};   // qui le notifiche vere non si possono mostrare: si contano
+      await gestisciPush({title:'Timbra l\'uscita',body:'x',tag:'out'});        // app aperta: notifica comunque
+      await gestisciPush({title:'Timbra l\'entrata',body:'x',tag:'in'});        // già timbrato: mostrata e tolta subito
+      return t});
+    expect(shown).toEqual(['out','in']);
+    expect(page.errors).toEqual([]);
+  });
+});

@@ -172,6 +172,16 @@ do $$ begin
   assert (select count(*) from public.push_due(timestamptz '2026-11-18 08:55 Europe/Rome') where tag = 'in') = 1, 'il promemoria di entrata deve arrivare alle 8:55';
 end $$;
 
+-- permesso pomeridiano (dalle 14 alle 18, oppure solo «4 ore» senza orario): la mattina il promemoria di entrata arriva lo stesso
+insert into public.docs (coll, id, data) values ('reqs', 'p2', '{"uid":"00000000-0000-4000-8000-000000000002","type":"permesso","from":"2026-11-19","to":"2026-11-19","hin":"14:00","hout":"18:00","hours":4,"status":"approved"}');
+insert into public.docs (coll, id, data) values ('reqs', 'p3', '{"uid":"00000000-0000-4000-8000-000000000002","type":"permesso","from":"2026-11-20","to":"2026-11-20","hours":4,"status":"approved"}');
+insert into public.docs (coll, id, data) values ('reqs', 'p4', '{"uid":"00000000-0000-4000-8000-000000000002","type":"permesso","full":true,"from":"2026-11-23","to":"2026-11-23","status":"approved"}');
+do $$ begin
+  assert (select count(*) from public.push_due(timestamptz '2026-11-19 08:55 Europe/Rome') where tag = 'in') = 1, 'con il permesso dalle 14 la mattina deve arrivare il promemoria di entrata';
+  assert (select count(*) from public.push_due(timestamptz '2026-11-20 08:55 Europe/Rome') where tag = 'in') = 1, 'con un permesso di 4 ore senza orario il promemoria di entrata deve arrivare';
+  assert (select count(*) from public.push_due(timestamptz '2026-11-23 08:55 Europe/Rome') where tag = 'in') = 0, 'con il permesso di giornata intera niente promemoria';
+end $$;
+
 -- completamento del ticket: Mario, sul ticket assegnato da altri, salva anche materiale e ore (rep), ma non il resto
 do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false); end $$;
 insert into public.docs (coll, id, data) values ('tix', 't9', '{"uid":"00000000-0000-4000-8000-000000000001","title":"Caldaia","status":"Fare","assignees":["00000000-0000-4000-8000-000000000002"]}');
