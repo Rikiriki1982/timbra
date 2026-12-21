@@ -33,7 +33,7 @@ const sch=(u,dt)=>{if(holName(dt))return null;const s=wkOf(u)[new Date(dt+'T12:0
 const schH=s=>s?Math.max(0,(mn(s.out)-mn(s.in)-(+s.pause||0))/60):0,stdU=(u,dt)=>schH(sch(u,dt));
 const wkTxt=u=>{const w=wkOf(u),g={};WDO.forEach(i=>{const s=w[i];if(s&&s.in&&s.out){const k=s.in+'–'+s.out;(g[k]=g[k]||[]).push(WDN[i].slice(0,3))}});const t=Object.entries(g).map(([k,d])=>d.join(', ')+' '+k).join(' · ');return t||'nessun giorno lavorativo'};
 const dayH=u=>{const w=wkOf(u),l=WDO.map(i=>schH(w[i]&&w[i].in&&w[i].out?w[i]:null)).filter(Boolean);return l.length?l.reduce((a,b)=>a+b,0)/l.length:std()};
-const reqH=(q,a,b)=>{let h=0;const f=a&&q.from<a?a:q.from,l=b&&q.to>b?b:q.to;for(let t=new Date(f+'T12:00');ymd(t)<=l;t.setDate(t.getDate()+1)){const s=stdU(q.uid,ymd(t));if(s)h+=qH(q,s)}return h};
+const reqH=(q,a,b)=>{let h=0;const f=a&&q.from<a?a:q.from,l=b&&q.to>b?b:q.to;for(let t=new Date(f+'T12:00');ymd(t)<=l;t.setDate(t.getDate()+1)){const s=stdU(q.uid,ymd(t));if(s)h+=qH(q,s)*(q.type==='permesso'&&q.status==='approved'?pCap(q.uid,ymd(t),s):1)}return h};
 const hasBal=u=>{const h=hrOf(u);return h.fy>0||h.py>0||!!h.f0||!!h.p0};
 function bal(u){const h=hrOf(u),n=new Date(),d0=/^\d{4}-\d{2}-\d{2}$/.test(h.d0||'')?h.d0:n.getFullYear()+'-01-01',mesi=Math.max(0,(n.getFullYear()-+d0.slice(0,4))*12+n.getMonth()-(+d0.slice(5,7)-1)),o={d0,mesi};
  for(const[k,y,i0]of[['ferie','fy','f0'],['permesso','py','p0']]){const L=Object.values(S.reqs).filter(q=>q.uid===u&&q.type===k&&q.to>=d0&&(k!=='permesso'||ptBal(q.kind))),sum=st=>L.filter(q=>q.status===st).reduce((a,q)=>a+reqH(q,d0),0);
@@ -66,8 +66,11 @@ const run=async p=>{try{await p;return true}catch(e){err(e);return false}};
 /* ore in formato leggibile: 8,33 → «8 h 20 min» (corto: «8h20») */
 const fHM=(h,c)=>{const m=Math.round((+h||0)*60),a=Math.floor(m/60),b=m%60;return c?a+'h'+(b?pad(b):''):a+' h'+(b?' '+b+' min':'')};
 /* permessi approvati di un giorno: ore conteggiate e tipi */
-const pDay=(u,dt)=>{const s=stdU(u,dt),L=s?Object.values(S.reqs).filter(q=>q.uid===u&&q.type==='permesso'&&q.status==='approved'&&q.from<=dt&&dt<=q.to):[];return{h:L.reduce((a,q)=>a+qH(q,s),0),t:[...new Set(L.map(q=>q.kind?ptName(q.kind):'Permesso'))].join(', ')}};
-const permH=(u,dt)=>{const s=stdU(u,dt);return Object.values(S.reqs).filter(q=>q.uid===u&&q.type==='permesso'&&q.status==='approved'&&q.from<=dt&&dt<=q.to).reduce((a,q)=>a+qH(q,s),0)},sE=(u,dt)=>Math.max(0,stdU(u,dt)-permH(u,dt));
+/* permesso in un giorno già lavorato (entrata e uscita timbrate): conta solo le ore che mancano per arrivare all'orario previsto
+   (es. permesso di 4 h su 8, lavorate 5 h → permesso 3 h). pCap = parte del permesso che conta (da 0 a 1) */
+const pCap=(u,dt,s)=>{const d=S.days[u+'_'+dt];if(!s||!d||!d.in||!d.out)return 1;const tot=Object.values(S.reqs).filter(q=>q.uid===u&&q.type==='permesso'&&q.status==='approved'&&q.from<=dt&&dt<=q.to).reduce((a,q)=>a+qH(q,s),0);return tot>0?Math.min(1,Math.max(0,s-net(d))/tot):1};
+const pDay=(u,dt)=>{const s=stdU(u,dt),L=s?Object.values(S.reqs).filter(q=>q.uid===u&&q.type==='permesso'&&q.status==='approved'&&q.from<=dt&&dt<=q.to):[],c=pCap(u,dt,s);return{h:L.reduce((a,q)=>a+qH(q,s)*c,0),t:[...new Set(L.map(q=>q.kind?ptName(q.kind):'Permesso'))].join(', ')}};
+const permH=(u,dt)=>pDay(u,dt).h,sE=(u,dt)=>Math.max(0,stdU(u,dt)-permH(u,dt));
 /* permesso a ore di oggi (approvato o in attesa) e orario previsto spostato di conseguenza */
 const hpOn=(u,dt)=>reqsOn(u,dt).filter(hrly).sort((a,b)=>(a.status==='approved'?0:1)-(b.status==='approved'?0:1))[0],
  effSch=(u,dt)=>{const s=sch(u,dt);if(!s)return s;const q=reqsOn(u,dt).find(q=>hrly(q)&&q.status==='approved');if(!q)return s;const o={...s};if(mn(q.hin)<=mn(s.in))o.in=q.hout;else if(mn(q.hout)>=mn(s.out))o.out=q.hin;return o},
@@ -76,5 +79,5 @@ function calc(u,y,m){const r={w:0,o:0,p:0,f:0,s:0,pk:{}};const n=new Date(y,m+1,
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,m,i)),d=S.days[u+'_'+dt];if(d){const h=net(d),s=sE(u,dt);r.w+=Math.min(h,s);r.o+=ot(h,s)}}
  for(const q of Object.values(S.reqs)){if(q.uid!==u||q.status!=='approved'||q.type==='modifica')continue;
   for(let t=new Date(q.from+'T12:00');ymd(t)<=q.to;t.setDate(t.getDate()+1)){const s=stdU(u,ymd(t));if(t.getFullYear()!==y||t.getMonth()!==m||!s)continue;
-   const v=qH(q,s);r[q.type==='ferie'?'f':q.type==='malattia'?'s':'p']+=v;if(q.type==='permesso'){const k=q.kind||'';r.pk[k]=(r.pk[k]||0)+v}}}
+   const v=qH(q,s)*(q.type==='permesso'?pCap(u,ymd(t),s):1);r[q.type==='ferie'?'f':q.type==='malattia'?'s':'p']+=v;if(q.type==='permesso'){const k=q.kind||'';r.pk[k]=(r.pk[k]||0)+v}}}
  return r}
