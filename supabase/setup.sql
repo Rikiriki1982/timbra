@@ -877,7 +877,7 @@ language sql immutable as $$
 $$;
 
 -- promemoria a orario: orario del singolo dipendente (o della ditta), niente nei festivi e nei giorni di riposo,
--- niente se c'è una ferie/permesso a giornata/malattia approvata o in attesa che copre oggi;
+-- niente se c'è una ferie/permesso di giornata intera/malattia approvata o in attesa che copre oggi;
 -- con un permesso a ore approvato l'entrata o l'uscita si spostano;
 -- l'entrata si ricorda 5 minuti prima dell'orario, l'uscita 5 minuti dopo e di nuovo 90 minuti dopo
 create or replace function public.push_due(p_now timestamptz default now())
@@ -910,7 +910,8 @@ begin
       select exists (select 1 from docs q where q.coll = 'reqs' and q.data->>'uid' = r.id::text and q.data->>'status' in ('approved', 'pending')
                        and coalesce(q.data->>'type', '') <> 'modifica' and q.data->>'from' <= d::text
                        and coalesce(q.data->>'to', q.data->>'from') >= d::text
-                       and not public.req_hourly(q.data)) into cov;
+                       -- un permesso non di giornata intera (anche se segna solo le ore, senza orario) non ferma i promemoria
+                       and not (coalesce(q.data->>'type', '') = 'permesso' and coalesce(q.data->>'full', '') <> 'true')) into cov;
       if cov then continue; end if;
       -- permesso a ore approvato oggi: sposta l'entrata (permesso a inizio giornata) o l'uscita (a fine giornata)
       select q.data into hp from docs q where q.coll = 'reqs' and q.data->>'uid' = r.id::text and q.data->>'status' = 'approved'
