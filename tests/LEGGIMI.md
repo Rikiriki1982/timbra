@@ -44,6 +44,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - durante il lavoro in corso (Home) e nel ticket aperto: «✍️ Lavorazioni», «📸 Foto» che apre subito la fotocamera e «📦 Materiale» con seriali; tutto resta nel ticket e al «⏹ Ferma» il materiale risulta già segnato
 - Home, ricerca in tutto: se nessun nome inizia con quello che scrivi, cerca pezzi di parola, indirizzi, telefoni, un errore di battitura e i ticket aperti (anche senza cliente); scelto il ticket, il lavoro parte già con il suo cliente/reseller; nel Report aziende i lavori senza cliente stanno nel gruppo «Senza cliente»; i lavori dello stesso cliente sono riuniti in una riga per giorno (ticket, tecnici, ore sommate), anche nel PDF; ci entrano anche i ticket chiusi dalla pagina Ticket con le ore (senza contarli due volte)
 - Home con «📋 Da fare oggi» (anche gli scaduti) e «🕓 Recenti»: il dipendente vede solo i suoi ticket; toccandone uno l'anteprima ha già «🧭 Naviga» se c'è l'indirizzo
+- Home: toccando il cronometro del lavoro si modifica l'inizio; «➕ Inizia un altro lavoro» chiede se mettere in pausa l'altro o farli andare insieme (anche con «▶ Riprendi»)
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro
 
 Il risultato si vede su GitHub, scheda **Actions**: ✅ tutto bene, ❌ qualcosa si è rotto.
