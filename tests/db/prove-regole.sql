@@ -387,6 +387,7 @@ do $$ begin
 end $$;
 reset role;
 
+-- (data di due ore fa: subito dopo mezzanotte l'inizio spostato indietro resta nel giorno del lavoro)
 -- lavoro in squadra: Mario inizia con Luca sul ticket «Rete»; Luca ha il suo lavoro e il suo cronometro;
 -- l'inizio si può correggere (anche per Luca) e Pausa / Ferma di Mario valgono per Luca
 do $$ begin perform set_config('request.jwt.claim.sub', '', false); end $$;
@@ -396,7 +397,7 @@ insert into public.docs (coll, id, data) values ('tix', 'tq', '{"uid":"00000000-
 do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
 set role authenticated;
 insert into public.docs (coll, id, data) values ('work', 'ws', jsonb_build_object('uid', '00000000-0000-4000-8000-000000000002',
-  'date', to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'tix', 'tq', 'tixT', 'Rete', 'do', 'start'));
+  'date', to_char((now() - interval '2 hours') at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'tix', 'tq', 'tixT', 'Rete', 'do', 'start'));
 update public.docs set data = data || '{"clk_do":"start","clk_who":{"00000000-0000-4000-8000-000000000004":{"a":"start"}}}' where coll = 'tix' and id = 'tq';
 do $$ declare r jsonb; begin
   assert not (select data->'clk' ? '00000000-0000-4000-8000-000000000004' from public.docs where coll = 'tix' and id = 'tq'), 'clk_who scritto a mano non deve valere';
@@ -404,6 +405,13 @@ do $$ declare r jsonb; begin
   assert r->'added' = '["00000000-0000-4000-8000-000000000004"]'::jsonb, 'si aggiunge solo Luca (non sé stessi né chi non è mai entrato): ' || r::text;
   begin perform public.lavoro_inizio('ws', floor(extract(epoch from now()) * 1000)::bigint + 3600000); assert false, 'inizio nel futuro non ammesso';
   exception when raise_exception then null; end;
+end $$;
+reset role;
+do $$ begin perform set_config('request.jwt.claim.sub', '', false); end $$;
+update public.docs set data = data || jsonb_build_object('date', to_char((now() - interval '2 hours') at time zone 'Europe/Rome', 'YYYY-MM-DD')) where coll = 'work' and data->>'grp' = 'ws';
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+do $$ begin
   perform public.lavoro_inizio('ws', (select (data->>'start')::bigint from public.docs where coll = 'work' and id = 'ws') - 1800000);
 end $$;
 reset role;
@@ -439,9 +447,16 @@ insert into public.docs (coll, id, data) values ('tix', 'tp', '{"uid":"00000000-
 do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
 set role authenticated;
 insert into public.docs (coll, id, data) values ('work', 'wt', jsonb_build_object('uid', '00000000-0000-4000-8000-000000000002',
-  'date', to_char(now() at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'do', 'start'));
+  'date', to_char((now() - interval '2 hours') at time zone 'Europe/Rome', 'YYYY-MM-DD'), 'cli', 'Pizzeria Mare', 'do', 'start'));
 do $$ begin
   perform public.lavoro_squadra('wt', array['00000000-0000-4000-8000-000000000004']::uuid[]);
+end $$;
+reset role;
+do $$ begin perform set_config('request.jwt.claim.sub', '', false); end $$;
+update public.docs set data = data || jsonb_build_object('date', to_char((now() - interval '2 hours') at time zone 'Europe/Rome', 'YYYY-MM-DD')) where coll = 'work' and data->>'grp' = 'wt';
+do $$ begin perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false); end $$;
+set role authenticated;
+do $$ begin
   perform public.lavoro_inizio('wt', (select (data->>'start')::bigint from public.docs where coll = 'work' and id = 'wt') - 3600000);
   assert public.lavoro_ticket('wt', array['tp', 'nonesiste']) = 2, 'ticket collegato al lavoro di Mario e di Luca';
   assert public.lavoro_ticket('wt', array['tp']) = 0, 'già collegato: niente da fare';
