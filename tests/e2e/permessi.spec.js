@@ -13,6 +13,7 @@ test.describe('dipendente',()=>{
     await expect(page.getByRole('button',{name:/Timbra entrata/})).toBeEnabled();
 
     await page.locator('nav').getByRole('button',{name:'Richieste'}).click();
+    await page.locator('.rtabs').getByRole('button',{name:/Permessi/}).click();
     await expect(page.locator('main')).toContainText('Visita medica · dalle 16:00 alle 18:00');
     await page.getByRole('button',{name:'+ Nuova',exact:true}).click();
     const md=page.locator('.md');

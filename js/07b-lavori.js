@@ -191,6 +191,7 @@ function vHome(){const n=new Date(),d=S.days[uid+'_'+today()],nh=reqsOn(uid,toda
   ab?E('div',{class:'tag '+ab.type,style:'background:var(--'+(ab.type==='ferie'?'fe':ab.type==='malattia'?'ma':'pe')+')'},'Oggi: '+TL[ab.type]):null,
   hn?E('p',{class:'mu'},'🎉 Oggi è festa ('+hn+'): niente promemoria di timbratura.'):!sch(uid,today())&&P('canPunch')?E('p',{class:'mu'},'Oggi per te è un giorno di riposo: niente promemoria di timbratura.'):null,
   hp?E('div',{class:'cw',style:'margin:8px 0;font-weight:600'},'🕓 '+hpTxt(hp,sch(uid,today()))):null,
+  (()=>{const T=today(),c=chOf(T)||chiuL().find(c=>c.from>T&&c.from<=addD(T,14));return c?E('p',{class:'mu',style:'font-weight:600'},'🏢 '+c.name+': '+chDate(c)+(chOnCall(c,uid)?' · 📞 sei reperibile':'')):null})(),
   lv?E('p',{class:'mu'},'Sei in '+TL[lv.type].toLowerCase()+(lv.status==='pending'?' (richiesta in attesa)':'')+(lv.to>today()?' fino al '+new Date(lv.to+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'})+' incluso':'')+': non ti chiedo di timbrare.'):null,
   E('div',{class:'stats'},stat('Entrata',d?.in?tmR(d,'in'):'--:--'),stat('Uscita',d?.out?tmR(d,'out'):'--:--'),stat('Ore nette',d?.out?fHM(net(d)):'—')),
   P('canPunch')?null:E('p',{class:'mu'},role==='super'?'Hai scelto di non timbrare. Puoi riattivarlo dalla scheda Team, nella tua scheda.':'La timbratura non è abilitata per il tuo profilo. Contatta un amministratore.'),
@@ -315,7 +316,7 @@ setInterval(()=>document.querySelectorAll('.crono[data-w]').forEach(c=>{const w=
 
 /* ---------- ALTRO (griglia a quadretti sul telefono) ---------- */
 const navMore=()=>[['req','📝','Richieste'],['rep','📊','Report timbrature'],...(isA()&&rslOn()?[['repa','🏢','Report aziende']]:[]),...(isA()?[['cli','👥','Clienti'],['prev','📄','Preventivi'],['team','🧑‍🤝‍🧑','Team']]:[]),['set','⚙️','Impostazioni'],['faq','❓','FAQ'],['prof','👤','Profilo']];
-function navGo(k){if(k==='prev'){location.href='preventivi/'+location.search;return}if(k==='faq')return faqModal();if(k==='prof')return emailModal();S.tab=k;S.sel=null;render();scrollTo(0,0)}
+function navGo(k){if(k==='prev'){location.href='preventivi/'+location.search;return}if(k==='faq')return faqModal();if(k==='prof')return emailModal();S.tab=k;S.sel=null;S.rt=null;S.rall=false;render();scrollTo(0,0)}
 function vAltro(){const pend=isA()?Object.values(S.reqs).filter(q=>q.status==='pending').length:0;
  return E('div',{},E('h2',{},'Altro'),E('div',{class:'grid'},...navMore().map(([k,i,l])=>E('button',{class:'tile',onclick:()=>navGo(k)},E('span',{},i),l,k==='req'&&pend?E('i',{class:'nb'},pend):null))))}
 

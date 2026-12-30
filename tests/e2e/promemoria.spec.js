@@ -54,7 +54,7 @@ test.describe('uscita',()=>{
 });
 
 // già timbrato: il promemoria sul telefono non si mostra (arriva in ritardo) e quello rimasto si toglie
-const oggi=(()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())})();
+const oggi=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});   // ora di Roma come il browser di prova: il computer dei controlli è in UTC
 test.describe('già timbrato',()=>{
   test.use({serviceWorkers:'allow',db:seed({as:EMP,docs:[doc('days',EMP.id+'_'+oggi,{uid:EMP.id,date:oggi,in:'08:58',out:'',pause:0,in_src:'server'})]})});
   test('con l\'entrata già timbrata la notifica «Timbra l\'entrata» non compare',async({page,context})=>{
