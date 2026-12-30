@@ -221,7 +221,7 @@ test.describe('interruttori in Impostazioni',()=>{
     await expect(nav.getByRole('button',{name:'Impostazioni'})).toBeHidden();
     await nav.getByRole('button',{name:'Altro'}).click();
     const g=page.locator('#v .grid');
-    await expect(g.locator('.tile')).toHaveCount(10);
+    await expect(g.locator('.tile')).toHaveCount(9);
     await g.getByRole('button',{name:/Report aziende/}).click();
     await expect(page.locator('#v')).toContainText('🏢 Report aziende');
     const sw=await page.evaluate(()=>document.documentElement.scrollWidth);

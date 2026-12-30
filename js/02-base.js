@@ -33,7 +33,13 @@ const sch=(u,dt)=>{if(holName(dt))return null;const s=wkOf(u)[new Date(dt+'T12:0
 const schH=s=>s?Math.max(0,(mn(s.out)-mn(s.in)-(+s.pause||0))/60):0,stdU=(u,dt)=>schH(sch(u,dt));
 const wkTxt=u=>{const w=wkOf(u),g={};WDO.forEach(i=>{const s=w[i];if(s&&s.in&&s.out){const k=s.in+'–'+s.out;(g[k]=g[k]||[]).push(WDN[i].slice(0,3))}});const t=Object.entries(g).map(([k,d])=>d.join(', ')+' '+k).join(' · ');return t||'nessun giorno lavorativo'};
 const dayH=u=>{const w=wkOf(u),l=WDO.map(i=>schH(w[i]&&w[i].in&&w[i].out?w[i]:null)).filter(Boolean);return l.length?l.reduce((a,b)=>a+b,0)/l.length:std()};
-const reqH=(q,a,b)=>{let h=0;const f=a&&q.from<a?a:q.from,l=b&&q.to>b?b:q.to;for(let t=new Date(f+'T12:00');ymd(t)<=l;t.setDate(t.getDate()+1)){const s=stdU(q.uid,ymd(t));if(s)h+=qH(q,s)*(q.type==='permesso'&&q.status==='approved'?pCap(q.uid,ymd(t),s):1)}return h};
+/* chiusure aziendali (settings/rules, campo chiu): per ogni dipendente c'è una richiesta di ferie già approvata con az = codice della chiusura.
+   azSkip: quel giorno non si conta due volte se il dipendente ha già ferie, malattia o permesso intero suoi (o se chiede ferie dentro la chiusura) */
+const chiuL=()=>Object.entries((S.settings.rules||{}).chiu||{}).filter(([,c])=>c&&c.from&&c.to).map(([id,c])=>({who:[],...c,id})).sort((a,b)=>a.from<b.from?-1:1),
+ azSkip=(q,dt)=>{const on=o=>o!==q&&o.id!==q.id&&o.uid===q.uid&&o.from<=dt&&dt<=o.to;
+  return q.az?Object.values(S.reqs).some(o=>!o.az&&o.status==='approved'&&(o.type==='ferie'||o.type==='malattia'||(o.type==='permesso'&&o.full))&&on(o))
+   :q.type==='ferie'&&(!q.status||q.status==='pending')&&Object.values(S.reqs).some(o=>o.az&&o.status==='approved'&&on(o))};
+const reqH=(q,a,b)=>{let h=0;const f=a&&q.from<a?a:q.from,l=b&&q.to>b?b:q.to;for(let t=new Date(f+'T12:00');ymd(t)<=l;t.setDate(t.getDate()+1)){const s=stdU(q.uid,ymd(t));if(s&&!azSkip(q,ymd(t)))h+=qH(q,s)*(q.type==='permesso'&&q.status==='approved'?pCap(q.uid,ymd(t),s):1)}return h};
 const hasBal=u=>{const h=hrOf(u);return h.fy>0||h.py>0||!!h.f0||!!h.p0};
 function bal(u){const h=hrOf(u),n=new Date(),d0=/^\d{4}-\d{2}-\d{2}$/.test(h.d0||'')?h.d0:n.getFullYear()+'-01-01',mesi=Math.max(0,(n.getFullYear()-+d0.slice(0,4))*12+n.getMonth()-(+d0.slice(5,7)-1)),o={d0,mesi};
  for(const[k,y,i0]of[['ferie','fy','f0'],['permesso','py','p0']]){const L=Object.values(S.reqs).filter(q=>q.uid===u&&q.type===k&&q.to>=d0&&(k!=='permesso'||ptBal(q.kind))),sum=st=>L.filter(q=>q.status===st).reduce((a,q)=>a+reqH(q,d0),0);
@@ -79,6 +85,6 @@ const hpOn=(u,dt)=>reqsOn(u,dt).filter(hrly).sort((a,b)=>(a.status==='approved'?
 function calc(u,y,m){const r={w:0,o:0,p:0,f:0,s:0,pk:{}};const n=new Date(y,m+1,0).getDate();
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,m,i)),d=S.days[u+'_'+dt];if(d){const h=net(d),s=sE(u,dt);r.w+=Math.min(h,s);r.o+=ot(h,s)}}
  for(const q of Object.values(S.reqs)){if(q.uid!==u||q.status!=='approved'||q.type==='modifica')continue;
-  for(let t=new Date(q.from+'T12:00');ymd(t)<=q.to;t.setDate(t.getDate()+1)){const s=stdU(u,ymd(t));if(t.getFullYear()!==y||t.getMonth()!==m||!s)continue;
+  for(let t=new Date(q.from+'T12:00');ymd(t)<=q.to;t.setDate(t.getDate()+1)){const s=stdU(u,ymd(t));if(t.getFullYear()!==y||t.getMonth()!==m||!s||azSkip(q,ymd(t)))continue;
    const v=qH(q,s)*(q.type==='permesso'?pCap(u,ymd(t),s):1);r[q.type==='ferie'?'f':q.type==='malattia'?'s':'p']+=v;if(q.type==='permesso'){const k=q.kind||'';r.pk[k]=(r.pk[k]||0)+v}}}
  return r}

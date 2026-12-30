@@ -31,7 +31,7 @@ const test=base.test.extend({
     await use(page);
   }
 });
-const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
 // sceglie (o crea al volo) il cliente nella tendina «Cliente» del modulo: dd = etichetta della tendina
 async function scegli(page,nome,dd='Cliente',scope='.md'){
   await page.locator(scope).locator('label.f',{has:page.locator('span',{hasText:new RegExp('^'+dd+'$')})}).locator('button.dd').click();

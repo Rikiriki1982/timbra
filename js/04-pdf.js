@@ -47,7 +47,7 @@ function pdfSave(d,fn){if(!dl)return toast('Download non disponibile');dl.save({
 const GS=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
 function repPdf(u,y,mo){const d=pdfNew(),n=new Date(y,mo+1,0).getDate(),r=calc(u,y,mo);d.page();
  let yy=pdfHead(d,'Report presenze · '+MESI[mo]+' '+y,'Dipendente: '+nm(u)+(S.staff[u]?.email?' · '+S.staff[u].email:''));
- const rows=[];for(let i=1;i<=n;i++){const t=new Date(y,mo,i,12),dt=ymd(t),hn=holName(dt),sd=sE(u,dt),wk=!sch(u,dt),x=S.days[u+'_'+dt],q=Object.values(S.reqs).find(q=>q.uid===u&&q.status==='approved'&&q.type!=='modifica'&&q.from<=dt&&dt<=q.to),
+ const rows=[];for(let i=1;i<=n;i++){const t=new Date(y,mo,i,12),dt=ymd(t),hn=holName(dt),sd=sE(u,dt),wk=!sch(u,dt),x=S.days[u+'_'+dt],q=Object.values(S.reqs).find(q=>q.uid===u&&q.status==='approved'&&q.type!=='modifica'&&q.from<=dt&&dt<=q.to&&!azSkip(q,dt)),
   nt=hn?'Festività: '+hn:wk&&!x?.in?(t.getDay()%6===0?'Weekend':'Riposo'):q?(q.type==='permesso'?(q.kind?ptName(q.kind):'Permesso')+(q.full?'':q.hin?' '+q.hin+'-'+q.hout:q.hours?' '+q.hours+' h':''):TL[q.type]):x&&x.in&&!x.out?'Uscita mancante':'';
   const rr=x&&((x.in&&rIn(x.in,x)!==x.in)||(x.out&&rOut(x.out,x)!==x.out))?'reale '+(x.in||'')+(x.out?'-'+x.out:''):'';
   rows.push({c:[GS[t.getDay()]+' '+pad(i)+'/'+pad(mo+1),x?.in?rIn(x.in,x)+(mk(x,'in')?' *':''):'',x?x.out?rOut(x.out,x)+(mk(x,'out')?' *':''):'':'',x?.in?String(x.pause||0)+' min':'',x?.out?f1(net(x)):'',x?.out&&ot(net(x),sd)?f1(ot(net(x),sd)):'',(ph=>ph?f1(ph):'')(pDay(u,dt).h),[nt,rr].filter(Boolean).join(' · ')],fill:wk?'#f1f3f8':null,col:wk?'#8a93a6':null})}

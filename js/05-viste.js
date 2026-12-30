@@ -1,4 +1,4 @@
-/* Presenze & Ticket Pro · Viste: Oggi, Calendario, Ferie, Richieste, Report, Team.
+/* Presenze & Ticket Pro · Viste: Oggi, Calendario, Richieste, Report, Team.
    I file della cartella js/ si caricano in ordine (vedi index.html) e condividono le stesse variabili. */
 /* viste */
 const repIds=()=>{const has=new Set(Object.values(S.days).map(d=>d.uid));return allIds().filter(k=>!S.staff[k]||S.staff[k].canPunch!==false||has.has(k))};
@@ -26,20 +26,25 @@ function vCal(){const u=S.sel||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),first=(
  ['L','M','M','G','V','S','D'].forEach(x=>g.append(E('b',{},x)));for(let i=0;i<first;i++)g.append(E('i'));
  for(let i=1;i<=n;i++){const dt=ymd(new Date(y,mo,i)),d=S.days[u+'_'+dt],c=E('div',{class:'cell'+(dt===S.day?' on':'')+(dt===today()?' today':''),onclick:()=>{S.day=dt;render()}},E('span',{},i));const hn=holName(dt);if(hn)c.append(E('em',{class:'hol',title:hn},'Festa'));else if(!sch(u,dt))c.classList.add('off');
   if(d?.in)c.append(E('em',{title:d.out?'':'Entrata '+d.in},d.out?fHM(net(d),1):d.in));
-  reqsOn(u,dt).filter(q=>q.type==='malattia'||sch(u,dt)).forEach(q=>c.append(E('em',{class:q.type+(q.status==='pending'?' pn':'')},TL[q.type].slice(0,5))));
+  reqsOn(u,dt).filter(q=>(q.type==='malattia'||sch(u,dt))&&!azSkip(q,dt)).forEach(q=>c.append(E('em',{class:q.type+(q.status==='pending'?' pn':'')},TL[q.type].slice(0,5))));
   if(reqsOn(u,dt,1).some(q=>q.type==='modifica'&&q.status==='pending'))c.append(E('em',{class:'modifica pn'},'Modif.'));
   const k=tixOn(u,dt).length;if(k)c.append(E('em',{class:'tk'},'🎫'+k));g.append(c)}
  let det=null;if(S.day){const dt=S.day,d=S.days[u+'_'+dt];det=E('div',{class:'card'},E('h2',{},new Date(dt+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})),holName(dt)?E('p',{},'🎉 Festività: '+holName(dt)):sch(u,dt)?E('p',{class:'mu'},'Orario previsto '+sch(u,dt).in+' – '+sch(u,dt).out):E('p',{class:'mu'},'Giorno di riposo'),
   E('p',{},d?.in?`🕘 ${tmR(d,'in')} → ${d.out?tmR(d,'out'):'…'} · pausa ${d.pause||0} min · ${d.out?fHM(net(d)):'…'}`:'Nessuna timbratura'),d&&isA()&&manInfo(d)?E('p',{class:'mu'},manInfo(d)):null,
-  ...reqsOn(u,dt).map(q=>E('p',{},`📝 ${TL[q.type]}${pDesc(q)} (${ST[q.status]})${q.note?' – '+q.note:''} `,canR(q)&&q.type!=='modifica'?E('button',{class:'btn gh sm',onclick:()=>reqModal(q)},'✏️ Modifica'):null,' ',canR(q)?E('button',{class:'btn er sm',onclick:()=>ask(TL[q.type]+(q.from===q.to?'':' dal '+q.from+' al '+q.to)+': eliminare?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑 Elimina'):null)),
+  ...reqsOn(u,dt).map(q=>E('p',{},q.az?'🏢 Ferie aziendali: '+q.note+(chiuL().some(c=>c.id===q.az&&chOnCall(c,u))?' · 📞 reperibile':'')+' ':`📝 ${TL[q.type]}${pDesc(q)} (${ST[q.status]})${q.note?' – '+q.note:''} `,canR(q)&&!q.az&&q.type!=='modifica'?E('button',{class:'btn gh sm',onclick:()=>reqModal(q)},'✏️ Modifica'):null,' ',canR(q)?E('button',{class:'btn er sm',onclick:()=>ask(TL[q.type]+(q.from===q.to?'':' dal '+q.from+' al '+q.to)+': eliminare?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑 Elimina'):null)),
   ...reqsOn(u,dt,1).filter(q=>q.type==='modifica'&&q.status==='pending').map(q=>E('p',{},'⏳ Modifica in attesa di approvazione'+qd(q)+' ',canR(q)?E('button',{class:'btn er sm',onclick:()=>ask('Annullare questa richiesta di modifica?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑 Annulla'):null)),...tixOn(u,dt).map(t=>E('p',{},'🎫 '+t.title+' · '+t.status)),isA()||(u===uid&&S.staff[uid]?.canEditPast===true)?E('button',{class:'btn gh sm',onclick:()=>editDay(u,dt)},'✏️ Modifica presenza'):null,' ',u===uid&&!isA()?E('button',{class:'btn gh sm',onclick:()=>chgModal(dt)},'📝 Richiedi modifica'):null,' ',d&&isA()?E('button',{class:'btn er sm',onclick:()=>ask('Eliminare la timbratura del '+dt+'?',()=>run(dref(u,dt).delete()))},'🗑 Elimina timbratura'):null,' ',isA()&&hist?E('button',{class:'btn gh sm',onclick:()=>histModal(u,dt)},'🕓 Storico modifiche'):null)}
  const lg=[['','Lavorato'],['ferie','Ferie'],['malattia','Malattia'],['permesso','Permesso'],['tk','Ticket'],['hol','Festa']];
  return E('div',{},pick(),E('div',{class:'card'},mnav(),E('div',{class:'cmt'},'Ore lavorate nel mese: ',E('b',{},f1(calc(u,y,mo).w)+' h')),g,E('div',{class:'cleg'},lg.map(([k,l])=>E('span',{},E('em',{class:k}),l)))),det)}
-/* due pagine: Ferie ('fer') e Richieste ('req': permessi, malattia e correzioni di presenza) */
-const reqTab=q=>q.type==='ferie'?'fer':'req',reqPend=k=>Object.values(S.reqs).filter(q=>q.status==='pending'&&(!k||reqTab(q)===k)).length;
-function vReq(){const fe=S.tab==='fer',l=Object.values(S.reqs).filter(q=>(isA()||q.uid===uid)&&reqTab(q)===S.tab).sort((a,b)=>b.created-a.created);
- return E('div',{},E('div',{class:'row sp'},E('h2',{},fe?'Ferie':'Permessi, malattia e correzioni'),fe&&!P('canRequest')?null:E('button',{class:'btn sm',onclick:()=>reqModal(null,fe?'ferie':'permesso')},'+ Nuova')),
-  isA()?null:balCard(uid,fe?'Il tuo saldo ferie':'Il tuo saldo permessi',fe?'ferie':'permesso'),
+/* RICHIESTE: una scheda per tipo, con il numero di quelle in attesa. Si apre sulla prima scheda che ha qualcosa da decidere */
+const RTB=[['modifica','✏️','Modifiche'],['ferie','🏖️','Ferie'],['permesso','🕓','Permessi'],['malattia','🤒','Malattia'],['chiu','🏢','Chiusure']];
+function vReq(){const all=Object.values(S.reqs).filter(q=>!q.az&&(isA()||q.uid===uid)),pn=k=>all.filter(q=>q.type===k&&q.status==='pending').length;
+ if(!S.rt)S.rt=(RTB.find(([k])=>pn(k))||['ferie'])[0];const k=S.rt;
+ const tabs=E('div',{class:'rtabs'},RTB.map(([c,i,l])=>E('button',{type:'button',class:k===c?'on':'','aria-pressed':String(k===c),onclick:()=>{S.rt=c;S.rall=false;render()}},E('span',{},i),l,pn(c)?E('i',{},pn(c)):null)));
+ if(k==='chiu')return E('div',{},E('h2',{},'Richieste'),tabs,vChiu());
+ const L=all.filter(q=>q.type===k).sort((a,b)=>(b.status==='pending')-(a.status==='pending')||b.created-a.created),np=pn(k),max=Math.max(np,15),l=S.rall?L:L.slice(0,max);
+ const nuova=k==='modifica'?(isA()?null:()=>chgModal(today())):k==='malattia'||P('canRequest')?()=>reqModal(null,k):null;
+ return E('div',{},E('div',{class:'row sp'},E('h2',{},'Richieste'),nuova?E('button',{class:'btn sm',onclick:nuova},'+ Nuova'):null),tabs,
+  isA()||(k!=='ferie'&&k!=='permesso')?null:balCard(uid,k==='ferie'?'Il tuo saldo ferie':'Il tuo saldo permessi',k),
   (()=>{const pm=l.filter(q=>q.type==='modifica'&&q.status==='pending');return isA()&&pm.length>1?E('div',{class:'card row sp',style:'align-items:center'},E('span',{},'📝 '+pm.length+' correzioni di presenza in attesa'),
    E('button',{class:'btn ok sm',onclick:()=>ask('Approvare tutte le '+pm.length+' correzioni di presenza in attesa? Ferie e permessi restano da approvare una per una.',async()=>{for(const q of [...pm].sort((a,b)=>a.created-b.created))await decide(q,'approved');toast(pm.length+' correzioni approvate')},'✔ Approva tutte')},'✔ Approva tutte le correzioni')):null})(),
   ...l.map(q=>E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},(isA()?nm(q.uid)+' · ':'')+TL[q.type]),E('span',{class:'tag '+q.status},ST[q.status])),
@@ -47,4 +52,31 @@ function vReq(){const fe=S.tab==='fer',l=Object.values(S.reqs).filter(q=>(isA()|
    isA()&&q.status==='pending'&&(q.type==='ferie'||q.type==='permesso')&&hasBal(q.uid)?(()=>{const b=bal(q.uid)[q.type],r=b.left-b.pend;return E('div',{class:'mu',style:r<0?'color:var(--er)':''},(r<0?'⚠️ ':'')+'Residuo '+(q.type==='ferie'?'ferie':'permessi')+' dopo le richieste in attesa: '+f1(r)+' h')})():null,q.note?E('div',{},q.note):null,
    E('div',{class:'row',style:'margin-top:8px'},isA()&&q.status==='pending'?[E('button',{class:'btn ok sm',onclick:()=>decide(q,'approved')},'✔ Approva'),E('button',{class:'btn er sm',onclick:()=>decide(q,'rejected')},'✖ Rifiuta')]:null,
     canR(q)&&q.type!=='modifica'?E('button',{class:'btn gh sm',onclick:()=>reqModal(q)},'✏️ Modifica'):null,canR(q)?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare questa richiesta?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑'):null))),
-  l.length?null:E('div',{class:'card mu'},fe?'Nessuna richiesta di ferie.':'Nessuna richiesta.'))}
+  L.length>l.length?E('button',{class:'btn gh',style:'width:100%',onclick:()=>{S.rall=true;render()}},'Mostra le altre '+(L.length-l.length)):null,
+  L.length?null:E('div',{class:'card mu'},{modifica:'Nessuna modifica richiesta.',ferie:'Nessuna richiesta di ferie.',permesso:'Nessuna richiesta di permesso.',malattia:'Nessuna malattia registrata.'}[k]))}
+
+/* CHIUSURE AZIENDALI: ferie decise dalla ditta per tutti, con reperibilità sì/no e chi è reperibile */
+const chDate=c=>c.from===c.to?fmtD(c.from):fmtD(c.from)+' → '+fmtD(c.to),chIds=()=>Object.keys(S.staff).filter(u=>S.staff[u].canPunch!==false),chRef=(id,u)=>'reqs/az_'+id+'_'+u,
+ chSet=(c,us)=>Promise.all(us.map(u=>db.doc(chRef(c.id,u)).set({uid:u,by:uid,type:'ferie',az:c.id,from:c.from,to:c.to,note:c.name,status:'approved',created:Date.now()}))),
+ chHas=id=>Object.values(S.reqs).filter(q=>q.az===id).map(q=>q.uid),chOnCall=(c,u)=>!!c.rep&&(c.who||[]).includes(u),
+ chOf=dt=>chiuL().find(c=>c.from<=dt&&dt<=c.to);
+function vChiu(){const T=today(),L=chiuL(),next=L.filter(c=>c.to>=T),old=L.filter(c=>c.to<T).reverse();
+ const card=c=>{const has=chHas(c.id),mis=isA()?chIds().filter(u=>!has.includes(u)):[],who=(c.who||[]).map(nm);
+  return E('div',{class:'card',style:c.to<T?'opacity:.7':''},E('div',{class:'row sp'},E('b',{},'🏢 '+c.name),E('span',{class:'tag '+(c.rep?'pending':'approved')},c.rep?'📞 Reperibilità sì':'Reperibilità no')),
+   E('div',{class:'mu'},chDate(c)),c.rep?E('div',{},'📞 Reperibili: '+who.join(', ')):null,
+   !isA()&&chOnCall(c,uid)?E('div',{style:'font-weight:700'},'In questi giorni sei reperibile.'):null,
+   mis.length?E('div',{class:'mu'},'Senza queste ferie: '+mis.map(nm).join(', ')):null,
+   isA()?E('div',{class:'row',style:'margin-top:8px'},mis.length?E('button',{class:'btn sm',onclick:()=>run(chSet(c,mis).then(()=>toast('Aggiunti')))},'➕ Aggiungi chi manca'):null,E('button',{class:'btn gh sm',onclick:()=>chiuModal(c)},'✏️ Modifica'),
+    E('button',{class:'btn gh sm','aria-label':'Elimina chiusura',onclick:()=>ask('Eliminare «'+c.name+'»? Le ferie di questi giorni vengono tolte a tutti.',()=>chDel(c))},'🗑')):null)};
+ return E('div',{},E('div',{class:'row sp',style:'margin-bottom:8px'},E('span',{class:'mu'},'Ferie decise dall\'azienda, uguali per tutti.'),isA()?E('button',{class:'btn sm',onclick:()=>chiuModal()},'+ Nuova chiusura'):null),
+  ...next.map(card),next.length?null:E('div',{class:'card mu'},'Nessuna chiusura in programma.'),...(old.length?[E('h2',{},'Passate'),...old.slice(0,10).map(card)]:[]))}
+const chSave=(id,c)=>{const m={...((S.settings.rules||{}).chiu||{})};if(c)m[id]=c;else delete m[id];return db.doc('settings/rules').set({...(S.settings.rules||{}),chiu:m})};
+const chDel=c=>run((async()=>{for(const u of chHas(c.id))await db.doc(chRef(c.id,u)).delete();await chSave(c.id,null);toast('Chiusura eliminata')})());
+function chiuModal(c){const n=E('input',{value:c?.name||'',placeholder:'Es. Ferie estive'}),a=E('input',{type:'date',value:c?.from||''}),b=E('input',{type:'date',value:c?.to||''}),r=E('select',{},opts([['0','No'],['1','Sì']],c?.rep?'1':'0')),
+  cu=Object.keys(S.staff).map(u=>[u,E('input',{type:'checkbox',checked:(c?.who||[]).includes(u)})]),box=E('div',{class:'f'},E('span',{},'Chi è reperibile?'),E('div',{class:'perm'},cu.map(([u,x])=>E('label',{class:'tgl'},x,nm(u))))),
+  vis=()=>{box.style.display=r.value==='1'?'':'none'};r.onchange=vis;vis();a.onchange=()=>{if(!b.value||b.value<a.value)b.value=a.value};
+ modal(c?'Modifica chiusura':'Nuova chiusura aziendale',E('div',{},fld('Nome',n),fld('Dal',a),fld('Al (compreso)',b),fld('Reperibilità',r),box,E('p',{class:'mu'},'Le ferie vengono segnate subito a tutti i dipendenti e tolte dal loro saldo. Festivi e giorni di riposo non contano. Chi in quei giorni ha già ferie o malattia non viene contato due volte.')),
+  [cancel(),E('button',{class:'btn',onclick:()=>{if(!a.value||!b.value||b.value<a.value)return toast('Date non valide');const o=chiuL().find(x=>x.id!==c?.id&&x.from<=b.value&&a.value<=x.to);if(o)return toast('Si accavalla con «'+o.name+'» ('+chDate(o)+')');
+   const rep=r.value==='1',who=rep?cu.filter(([,x])=>x.checked).map(([u])=>u):[];if(rep&&!who.length)return toast('Scegli chi è reperibile');
+   const id=c?.id||Date.now().toString(36),d={name:n.value.trim()||'Chiusura aziendale',from:a.value,to:b.value,rep,who},us=c?chHas(id):chIds();close();
+   run((async()=>{await chSave(id,d);await chSet({...d,id},us);toast(c?'Chiusura aggiornata':'Chiusura salvata per '+us.length+' dipendenti')})())}},'Salva')])}
