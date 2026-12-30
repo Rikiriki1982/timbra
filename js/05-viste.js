@@ -1,4 +1,4 @@
-/* Presenze & Ticket Pro · Viste: Oggi, Calendario, Richieste, Report, Team.
+/* Presenze & Ticket Pro · Viste: Oggi, Calendario, Ferie, Richieste, Report, Team.
    I file della cartella js/ si caricano in ordine (vedi index.html) e condividono le stesse variabili. */
 /* viste */
 const repIds=()=>{const has=new Set(Object.values(S.days).map(d=>d.uid));return allIds().filter(k=>!S.staff[k]||S.staff[k].canPunch!==false||has.has(k))};
@@ -35,9 +35,11 @@ function vCal(){const u=S.sel||uid,y=S.m.getFullYear(),mo=S.m.getMonth(),first=(
   ...reqsOn(u,dt,1).filter(q=>q.type==='modifica'&&q.status==='pending').map(q=>E('p',{},'⏳ Modifica in attesa di approvazione'+qd(q)+' ',canR(q)?E('button',{class:'btn er sm',onclick:()=>ask('Annullare questa richiesta di modifica?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑 Annulla'):null)),...tixOn(u,dt).map(t=>E('p',{},'🎫 '+t.title+' · '+t.status)),isA()||(u===uid&&S.staff[uid]?.canEditPast===true)?E('button',{class:'btn gh sm',onclick:()=>editDay(u,dt)},'✏️ Modifica presenza'):null,' ',u===uid&&!isA()?E('button',{class:'btn gh sm',onclick:()=>chgModal(dt)},'📝 Richiedi modifica'):null,' ',d&&isA()?E('button',{class:'btn er sm',onclick:()=>ask('Eliminare la timbratura del '+dt+'?',()=>run(dref(u,dt).delete()))},'🗑 Elimina timbratura'):null,' ',isA()&&hist?E('button',{class:'btn gh sm',onclick:()=>histModal(u,dt)},'🕓 Storico modifiche'):null)}
  const lg=[['','Lavorato'],['ferie','Ferie'],['malattia','Malattia'],['permesso','Permesso'],['tk','Ticket'],['hol','Festa']];
  return E('div',{},pick(),E('div',{class:'card'},mnav(),E('div',{class:'cmt'},'Ore lavorate nel mese: ',E('b',{},f1(calc(u,y,mo).w)+' h')),g,E('div',{class:'cleg'},lg.map(([k,l])=>E('span',{},E('em',{class:k}),l)))),det)}
-function vReq(){const l=Object.values(S.reqs).filter(q=>isA()||q.uid===uid).sort((a,b)=>b.created-a.created);
- return E('div',{},E('div',{class:'row sp'},E('h2',{},'Ferie, permessi e malattia'),E('button',{class:'btn sm',onclick:()=>reqModal()},'+ Nuova')),
-  isA()?null:balCard(uid,'Il tuo saldo ferie e permessi'),
+/* due pagine: Ferie ('fer') e Richieste ('req': permessi, malattia e correzioni di presenza) */
+const reqTab=q=>q.type==='ferie'?'fer':'req',reqPend=k=>Object.values(S.reqs).filter(q=>q.status==='pending'&&(!k||reqTab(q)===k)).length;
+function vReq(){const fe=S.tab==='fer',l=Object.values(S.reqs).filter(q=>(isA()||q.uid===uid)&&reqTab(q)===S.tab).sort((a,b)=>b.created-a.created);
+ return E('div',{},E('div',{class:'row sp'},E('h2',{},fe?'Ferie':'Permessi, malattia e correzioni'),fe&&!P('canRequest')?null:E('button',{class:'btn sm',onclick:()=>reqModal(null,fe?'ferie':'permesso')},'+ Nuova')),
+  isA()?null:balCard(uid,fe?'Il tuo saldo ferie':'Il tuo saldo permessi',fe?'ferie':'permesso'),
   (()=>{const pm=l.filter(q=>q.type==='modifica'&&q.status==='pending');return isA()&&pm.length>1?E('div',{class:'card row sp',style:'align-items:center'},E('span',{},'📝 '+pm.length+' correzioni di presenza in attesa'),
    E('button',{class:'btn ok sm',onclick:()=>ask('Approvare tutte le '+pm.length+' correzioni di presenza in attesa? Ferie e permessi restano da approvare una per una.',async()=>{for(const q of [...pm].sort((a,b)=>a.created-b.created))await decide(q,'approved');toast(pm.length+' correzioni approvate')},'✔ Approva tutte')},'✔ Approva tutte le correzioni')):null})(),
   ...l.map(q=>E('div',{class:'card'},E('div',{class:'row sp'},E('b',{},(isA()?nm(q.uid)+' · ':'')+TL[q.type]),E('span',{class:'tag '+q.status},ST[q.status])),
@@ -45,4 +47,4 @@ function vReq(){const l=Object.values(S.reqs).filter(q=>isA()||q.uid===uid).sort
    isA()&&q.status==='pending'&&(q.type==='ferie'||q.type==='permesso')&&hasBal(q.uid)?(()=>{const b=bal(q.uid)[q.type],r=b.left-b.pend;return E('div',{class:'mu',style:r<0?'color:var(--er)':''},(r<0?'⚠️ ':'')+'Residuo '+(q.type==='ferie'?'ferie':'permessi')+' dopo le richieste in attesa: '+f1(r)+' h')})():null,q.note?E('div',{},q.note):null,
    E('div',{class:'row',style:'margin-top:8px'},isA()&&q.status==='pending'?[E('button',{class:'btn ok sm',onclick:()=>decide(q,'approved')},'✔ Approva'),E('button',{class:'btn er sm',onclick:()=>decide(q,'rejected')},'✖ Rifiuta')]:null,
     canR(q)&&q.type!=='modifica'?E('button',{class:'btn gh sm',onclick:()=>reqModal(q)},'✏️ Modifica'):null,canR(q)?E('button',{class:'btn gh sm',onclick:()=>ask('Eliminare questa richiesta?',()=>run(db.doc('reqs/'+q.id).delete()))},'🗑'):null))),
-  l.length?null:E('div',{class:'card mu'},'Nessuna richiesta.'))}
+  l.length?null:E('div',{class:'card mu'},fe?'Nessuna richiesta di ferie.':'Nessuna richiesta.'))}

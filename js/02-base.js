@@ -40,9 +40,10 @@ function bal(u){const h=hrOf(u),n=new Date(),d0=/^\d{4}-\d{2}-\d{2}$/.test(h.d0|
   const acc=(+h[i0]||0)+(+h[y]||0)/12*mesi,used=sum('approved'),pend=sum('pending');o[k]={acc,used,pend,left:acc-used,year:+h[y]||0}}
  return o}
 const gg=(u,h)=>{const d=dayH(u);return d?' (≈ '+f1(Math.round(h/d*2)/2)+' gg)':''};
-function balCard(u,tit){if(!hasBal(u))return isA()?E('div',{class:'card mu'},'Saldo ferie e permessi di '+nm(u)+' non ancora impostato: impostalo in Team, «🕘 Orario e ferie».'):null;const b=bal(u),M=MESI[(new Date().getMonth()+11)%12];
- const row=(l,x,dd)=>E('tr',{},E('td',{},l),E('td',{},f1(x.acc)+' h'),E('td',{},f1(x.used)+' h'),E('td',{},x.pend?f1(x.pend)+' h':'—'),E('td',{style:'font-weight:700;color:'+(x.left-x.pend<0?'var(--er)':'inherit')},f1(x.left)+' h'+(dd?gg(u,x.left):'')));
- return E('div',{class:'card'},E('h2',{},tit||'Saldo ferie e permessi'),E('table',{},E('tr',{},['','Maturate','Usate','In attesa','Residuo'].map(x=>E('th',{},x))),row('Ferie',b.ferie,1),row('Permessi',b.permesso)),
+/* k: solo 'ferie' o solo 'permesso'; senza k tutte e due le righe */
+function balCard(u,tit,k){if(!hasBal(u))return isA()?E('div',{class:'card mu'},'Saldo ferie e permessi di '+nm(u)+' non ancora impostato: impostalo in Team, «🕘 Orario e ferie».'):null;const b=bal(u),M=MESI[(new Date().getMonth()+11)%12];
+ const row=(l,x,dd)=>E('tr',{},k?null:E('td',{},l),E('td',{},f1(x.acc)+' h'),E('td',{},f1(x.used)+' h'),E('td',{},x.pend?f1(x.pend)+' h':'—'),E('td',{style:'font-weight:700;color:'+(x.left-x.pend<0?'var(--er)':'inherit')},f1(x.left)+' h'+(dd?gg(u,x.left):'')));
+ return E('div',{class:'card'},E('h2',{},tit||'Saldo ferie e permessi'),E('table',{},E('tr',{},[...(k?[]:['']),'Maturate','Usate','In attesa','Residuo'].map(x=>E('th',{},x))),k==='permesso'?null:row('Ferie',b.ferie,1),k==='ferie'?null:row('Permessi',b.permesso)),
   E('p',{class:'mu'},'Conteggio dal '+new Date(b.d0+'T12:00').toLocaleDateString('it-IT')+(b.mesi?', maturate fino a fine '+M.toLowerCase():', nessun mese ancora maturato')+'. Le ore maturano ogni mese (1/12 di quelle annuali). Festivi e giorni di riposo non consumano ferie.'))}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3000)};
 const reqsOn=(u,dt,m)=>Object.values(S.reqs).filter(q=>q.uid===u&&q.status!=='rejected'&&(m||q.type!=='modifica')&&q.from<=dt&&dt<=q.to);

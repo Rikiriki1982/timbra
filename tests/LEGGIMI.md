@@ -9,7 +9,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - `supabase/setup.sql`: si installa su un database vuoto, si riesegue senza errori e le regole funzionano
   (il primo utente è Proprietario, il dipendente non si approva le ferie, non timbra per altri, ecc.)
 - timbratura entrata/uscita con l'orario del server, orari scritti a mano segnati come manuali
-- richiesta ferie del dipendente e approvazione del titolare
+- richiesta ferie del dipendente e approvazione del titolare; pagina «Ferie» separata da «Richieste» (permessi, malattia, correzioni), ognuna col suo numero in attesa
 - permesso a ore (dalle/alle) con tipo di permesso, uscita prevista in «Oggi», promemoria spostato all'ora del permesso
 - arrotondamento degli orari: l'orario reale resta salvato, le ore si calcolano arrotondate
 - modifica presenza dell'Admin: oltre a entrata/uscita/pausa anche non lavorato, ferie, malattia e permesso (a ore o giornata)
