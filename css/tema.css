@@ -1,0 +1,114 @@
+/* Timbra: grafica (solo aspetto). Caricato dopo lo stile di index.html.
+   Icone: Phosphor Icons, licenza MIT, (c) 2020-2025 Phosphor Icons. */
+[data-f=oggi]{--f:#0f766e;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M224%2C120v96a8%2C8%2C0%2C0%2C1-8%2C8H160a8%2C8%2C0%2C0%2C1-8-8V164a4%2C4%2C0%2C0%2C0-4-4H108a4%2C4%2C0%2C0%2C0-4%2C4v52a8%2C8%2C0%2C0%2C1-8%2C8H40a8%2C8%2C0%2C0%2C1-8-8V120a16%2C16%2C0%2C0%2C1%2C4.69-11.31l80-80a16%2C16%2C0%2C0%2C1%2C22.62%2C0l80%2C80A16%2C16%2C0%2C0%2C1%2C224%2C120Z%22/%3E%3C/svg%3E")}
+[data-f=prev]{--f:#b4490c;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M213.66%2C82.34l-56-56A8%2C8%2C0%2C0%2C0%2C152%2C24H56A16%2C16%2C0%2C0%2C0%2C40%2C40V216a16%2C16%2C0%2C0%2C0%2C16%2C16H200a16%2C16%2C0%2C0%2C0%2C16-16V88A8%2C8%2C0%2C0%2C0%2C213.66%2C82.34ZM160%2C176H96a8%2C8%2C0%2C0%2C1%2C0-16h64a8%2C8%2C0%2C0%2C1%2C0%2C16Zm0-32H96a8%2C8%2C0%2C0%2C1%2C0-16h64a8%2C8%2C0%2C0%2C1%2C0%2C16Zm-8-56V44l44%2C44Z%22/%3E%3C/svg%3E")}
+[data-f=tix]{--f:#1d5bd6;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M232%2C104a8%2C8%2C0%2C0%2C0%2C8-8V64a16%2C16%2C0%2C0%2C0-16-16H32A16%2C16%2C0%2C0%2C0%2C16%2C64V96a8%2C8%2C0%2C0%2C0%2C8%2C8%2C24%2C24%2C0%2C0%2C1%2C0%2C48%2C8%2C8%2C0%2C0%2C0-8%2C8v32a16%2C16%2C0%2C0%2C0%2C16%2C16H224a16%2C16%2C0%2C0%2C0%2C16-16V160a8%2C8%2C0%2C0%2C0-8-8%2C24%2C24%2C0%2C0%2C1%2C0-48ZM32%2C167.2a40%2C40%2C0%2C0%2C0%2C0-78.4V64H88V192H32Z%22/%3E%3C/svg%3E")}
+[data-f=cal]{--f:#0d6577;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M208%2C32H184V24a8%2C8%2C0%2C0%2C0-16%2C0v8H88V24a8%2C8%2C0%2C0%2C0-16%2C0v8H48A16%2C16%2C0%2C0%2C0%2C32%2C48V208a16%2C16%2C0%2C0%2C0%2C16%2C16H208a16%2C16%2C0%2C0%2C0%2C16-16V48A16%2C16%2C0%2C0%2C0%2C208%2C32ZM84%2C184a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C84%2C184Zm44%2C0a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C128%2C184Zm0-40a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C128%2C144Zm44%2C40a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C172%2C184Zm0-40a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C172%2C144Zm36-64H48V48H72v8a8%2C8%2C0%2C0%2C0%2C16%2C0V48h80v8a8%2C8%2C0%2C0%2C0%2C16%2C0V48h24Z%22/%3E%3C/svg%3E")}
+[data-f=altro]{--f:#0d5f6e;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M120%2C56v48a16%2C16%2C0%2C0%2C1-16%2C16H56a16%2C16%2C0%2C0%2C1-16-16V56A16%2C16%2C0%2C0%2C1%2C56%2C40h48A16%2C16%2C0%2C0%2C1%2C120%2C56Zm80-16H152a16%2C16%2C0%2C0%2C0-16%2C16v48a16%2C16%2C0%2C0%2C0%2C16%2C16h48a16%2C16%2C0%2C0%2C0%2C16-16V56A16%2C16%2C0%2C0%2C0%2C200%2C40Zm-96%2C96H56a16%2C16%2C0%2C0%2C0-16%2C16v48a16%2C16%2C0%2C0%2C0%2C16%2C16h48a16%2C16%2C0%2C0%2C0%2C16-16V152A16%2C16%2C0%2C0%2C0%2C104%2C136Zm96%2C0H152a16%2C16%2C0%2C0%2C0-16%2C16v48a16%2C16%2C0%2C0%2C0%2C16%2C16h48a16%2C16%2C0%2C0%2C0%2C16-16V152A16%2C16%2C0%2C0%2C0%2C200%2C136Z%22/%3E%3C/svg%3E")}
+[data-f=req]{--f:#7038c8;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M224%2C128v80a16%2C16%2C0%2C0%2C1-16%2C16H48a16%2C16%2C0%2C0%2C1-16-16V48A16%2C16%2C0%2C0%2C1%2C48%2C32h80a8%2C8%2C0%2C0%2C1%2C0%2C16H48V208H208V128a8%2C8%2C0%2C0%2C1%2C16%2C0Zm5.66-58.34-96%2C96A8%2C8%2C0%2C0%2C1%2C128%2C168H96a8%2C8%2C0%2C0%2C1-8-8V128a8%2C8%2C0%2C0%2C1%2C2.34-5.66l96-96a8%2C8%2C0%2C0%2C1%2C11.32%2C0l32%2C32A8%2C8%2C0%2C0%2C1%2C229.66%2C69.66Zm-17-5.66L192%2C43.31%2C179.31%2C56%2C200%2C76.69Z%22/%3E%3C/svg%3E")}
+[data-f=rep]{--f:#8a6300;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M232%2C208a8%2C8%2C0%2C0%2C1-8%2C8H32a8%2C8%2C0%2C0%2C1%2C0-16h8V136a8%2C8%2C0%2C0%2C1%2C8-8H72a8%2C8%2C0%2C0%2C1%2C8%2C8v64H96V88a8%2C8%2C0%2C0%2C1%2C8-8h32a8%2C8%2C0%2C0%2C1%2C8%2C8V200h16V40a8%2C8%2C0%2C0%2C1%2C8-8h40a8%2C8%2C0%2C0%2C1%2C8%2C8V200h8A8%2C8%2C0%2C0%2C1%2C232%2C208Z%22/%3E%3C/svg%3E")}
+[data-f=repa]{--f:#8a6300;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M239.73%2C208H224V96a16%2C16%2C0%2C0%2C0-16-16H164a4%2C4%2C0%2C0%2C0-4%2C4V208H144V32.41a16.43%2C16.43%2C0%2C0%2C0-6.16-13%2C16%2C16%2C0%2C0%2C0-18.72-.69L39.12%2C72A16%2C16%2C0%2C0%2C0%2C32%2C85.34V208H16.27A8.18%2C8.18%2C0%2C0%2C0%2C8%2C215.47%2C8%2C8%2C0%2C0%2C0%2C16%2C224H240a8%2C8%2C0%2C0%2C0%2C8-8.53A8.18%2C8.18%2C0%2C0%2C0%2C239.73%2C208ZM76%2C184a8%2C8%2C0%2C0%2C1-8.53%2C8A8.18%2C8.18%2C0%2C0%2C1%2C60%2C183.72V168.27A8.19%2C8.19%2C0%2C0%2C1%2C67.47%2C160%2C8%2C8%2C0%2C0%2C1%2C76%2C168Zm0-56a8%2C8%2C0%2C0%2C1-8.53%2C8A8.19%2C8.19%2C0%2C0%2C1%2C60%2C127.72V112.27A8.19%2C8.19%2C0%2C0%2C1%2C67.47%2C104%2C8%2C8%2C0%2C0%2C1%2C76%2C112Zm40%2C56a8%2C8%2C0%2C0%2C1-8.53%2C8%2C8.18%2C8.18%2C0%2C0%2C1-7.47-8.26V168.27a8.19%2C8.19%2C0%2C0%2C1%2C7.47-8.26%2C8%2C8%2C0%2C0%2C1%2C8.53%2C8Zm0-56a8%2C8%2C0%2C0%2C1-8.53%2C8%2C8.19%2C8.19%2C0%2C0%2C1-7.47-8.26V112.27a8.19%2C8.19%2C0%2C0%2C1%2C7.47-8.26%2C8%2C8%2C0%2C0%2C1%2C8.53%2C8Z%22/%3E%3C/svg%3E")}
+[data-f=cli]{--f:#4a40c0;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M64.12%2C147.8a4%2C4%2C0%2C0%2C1-4%2C4.2H16a8%2C8%2C0%2C0%2C1-7.8-6.17%2C8.35%2C8.35%2C0%2C0%2C1%2C1.62-6.93A67.79%2C67.79%2C0%2C0%2C1%2C37%2C117.51a40%2C40%2C0%2C1%2C1%2C66.46-35.8%2C3.94%2C3.94%2C0%2C0%2C1-2.27%2C4.18A64.08%2C64.08%2C0%2C0%2C0%2C64%2C144C64%2C145.28%2C64%2C146.54%2C64.12%2C147.8Zm182-8.91A67.76%2C67.76%2C0%2C0%2C0%2C219%2C117.51a40%2C40%2C0%2C1%2C0-66.46-35.8%2C3.94%2C3.94%2C0%2C0%2C0%2C2.27%2C4.18A64.08%2C64.08%2C0%2C0%2C1%2C192%2C144c0%2C1.28%2C0%2C2.54-.12%2C3.8a4%2C4%2C0%2C0%2C0%2C4%2C4.2H240a8%2C8%2C0%2C0%2C0%2C7.8-6.17A8.33%2C8.33%2C0%2C0%2C0%2C246.17%2C138.89Zm-89%2C43.18a48%2C48%2C0%2C1%2C0-58.37%2C0A72.13%2C72.13%2C0%2C0%2C0%2C65.07%2C212%2C8%2C8%2C0%2C0%2C0%2C72%2C224H184a8%2C8%2C0%2C0%2C0%2C6.93-12A72.15%2C72.15%2C0%2C0%2C0%2C157.19%2C182.07Z%22/%3E%3C/svg%3E")}
+[data-f=team]{--f:#a3327a;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M164.47%2C195.63a8%2C8%2C0%2C0%2C1-6.7%2C12.37H10.23a8%2C8%2C0%2C0%2C1-6.7-12.37%2C95.83%2C95.83%2C0%2C0%2C1%2C47.22-37.71%2C60%2C60%2C0%2C1%2C1%2C66.5%2C0A95.83%2C95.83%2C0%2C0%2C1%2C164.47%2C195.63Zm87.91-.15a95.87%2C95.87%2C0%2C0%2C0-47.13-37.56A60%2C60%2C0%2C0%2C0%2C144.7%2C54.59a4%2C4%2C0%2C0%2C0-1.33%2C6A75.83%2C75.83%2C0%2C0%2C1%2C147%2C150.53a4%2C4%2C0%2C0%2C0%2C1.07%2C5.53%2C112.32%2C112.32%2C0%2C0%2C1%2C29.85%2C30.83%2C23.92%2C23.92%2C0%2C0%2C1%2C3.65%2C16.47%2C4%2C4%2C0%2C0%2C0%2C3.95%2C4.64h60.3a8%2C8%2C0%2C0%2C0%2C7.73-5.93A8.22%2C8.22%2C0%2C0%2C0%2C252.38%2C195.48Z%22/%3E%3C/svg%3E")}
+[data-f=set]{--f:#4b5563;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M237.94%2C107.21a8%2C8%2C0%2C0%2C0-3.89-5.4l-29.83-17-.12-33.62a8%2C8%2C0%2C0%2C0-2.83-6.08%2C111.91%2C111.91%2C0%2C0%2C0-36.72-20.67%2C8%2C8%2C0%2C0%2C0-6.46.59L128%2C41.85%2C97.88%2C25a8%2C8%2C0%2C0%2C0-6.47-.6A111.92%2C111.92%2C0%2C0%2C0%2C54.73%2C45.15a8%2C8%2C0%2C0%2C0-2.83%2C6.07l-.15%2C33.65-29.83%2C17a8%2C8%2C0%2C0%2C0-3.89%2C5.4%2C106.47%2C106.47%2C0%2C0%2C0%2C0%2C41.56%2C8%2C8%2C0%2C0%2C0%2C3.89%2C5.4l29.83%2C17%2C.12%2C33.63a8%2C8%2C0%2C0%2C0%2C2.83%2C6.08%2C111.91%2C111.91%2C0%2C0%2C0%2C36.72%2C20.67%2C8%2C8%2C0%2C0%2C0%2C6.46-.59L128%2C214.15%2C158.12%2C231a7.91%2C7.91%2C0%2C0%2C0%2C3.9%2C1%2C8.09%2C8.09%2C0%2C0%2C0%2C2.57-.42%2C112.1%2C112.1%2C0%2C0%2C0%2C36.68-20.73%2C8%2C8%2C0%2C0%2C0%2C2.83-6.07l.15-33.65%2C29.83-17a8%2C8%2C0%2C0%2C0%2C3.89-5.4A106.47%2C106.47%2C0%2C0%2C0%2C237.94%2C107.21ZM128%2C168a40%2C40%2C0%2C1%2C1%2C40-40A40%2C40%2C0%2C0%2C1%2C128%2C168Z%22/%3E%3C/svg%3E")}
+[data-f=faq]{--f:#546a86;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M128%2C24A104%2C104%2C0%2C1%2C0%2C232%2C128%2C104.11%2C104.11%2C0%2C0%2C0%2C128%2C24Zm0%2C168a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C128%2C192Zm8-48.72V144a8%2C8%2C0%2C0%2C1-16%2C0v-8a8%2C8%2C0%2C0%2C1%2C8-8c13.23%2C0%2C24-9%2C24-20s-10.77-20-24-20-24%2C9-24%2C20v4a8%2C8%2C0%2C0%2C1-16%2C0v-4c0-19.85%2C17.94-36%2C40-36s40%2C16.15%2C40%2C36C168%2C125.38%2C154.24%2C139.93%2C136%2C143.28Z%22/%3E%3C/svg%3E")}
+[data-f=prof]{--f:#3f6474;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M172%2C120a44%2C44%2C0%2C1%2C1-44-44A44.05%2C44.05%2C0%2C0%2C1%2C172%2C120Zm60%2C8A104%2C104%2C0%2C1%2C1%2C128%2C24%2C104.11%2C104.11%2C0%2C0%2C1%2C232%2C128Zm-16%2C0a88.09%2C88.09%2C0%2C0%2C0-91.47-87.93C77.43%2C41.89%2C39.87%2C81.12%2C40%2C128.25a87.65%2C87.65%2C0%2C0%2C0%2C22.24%2C58.16A79.71%2C79.71%2C0%2C0%2C1%2C84%2C165.1a4%2C4%2C0%2C0%2C1%2C4.83.32%2C59.83%2C59.83%2C0%2C0%2C0%2C78.28%2C0%2C4%2C4%2C0%2C0%2C1%2C4.83-.32%2C79.71%2C79.71%2C0%2C0%2C1%2C21.79%2C21.31A87.62%2C87.62%2C0%2C0%2C0%2C216%2C128Z%22/%3E%3C/svg%3E")}
+:root{--f:#1d5bd6;--ft:#fff;--ombra:0 10px 28px -16px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.07)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(80% 40% at 0 0,color-mix(in srgb,var(--f) 22%,transparent),transparent 70%) fixed,var(--bg)}
+header{background:linear-gradient(120deg,color-mix(in srgb,var(--f) 70%,#06101f),color-mix(in srgb,var(--f) 38%,#06101f));box-shadow:var(--ombra);border-radius:26px}
+#v h2{color:color-mix(in srgb,var(--f) 38%,var(--tx));font-weight:800;letter-spacing:-.015em}
+.card{border-radius:24px;border-width:1px;border-color:color-mix(in srgb,var(--f) 26%,var(--bd));box-shadow:var(--ombra);background:linear-gradient(180deg,color-mix(in srgb,var(--f) 8%,var(--card)),var(--card) 70%)}
+.btn{border-radius:999px;transition:transform .2s cubic-bezier(.32,.72,0,1),filter .2s}
+.btn:active:not(:disabled),.tile:active,.hwide:active:not(:disabled),.hgo:active{transform:scale(.975)}
+#v .btn:not(.ok):not(.er):not(.gh):not(.wa):not(.del),#v .seg .btn:not(.gh){background:var(--f)}
+.btn.ok,.hx .btn.ok{background:linear-gradient(180deg,#059669,#047857)}
+.btn.er,.hx .btn.er{background:linear-gradient(180deg,#d93d30,#b92d22)}
+.btn.wa{background:linear-gradient(180deg,#ffc04d,#f2a516);color:#3b2500}
+.hx .big .btn:not(:disabled){box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5),0 10px 20px -12px #000}
+.hx .big .btn:disabled{background:transparent}
+.home .card.hx,.hx{border-radius:30px;background:radial-gradient(circle at 95% 10%,#1c9c8f 0,transparent 55%),linear-gradient(160deg,#0b4f52,#0a3048);box-shadow:var(--ombra)}
+.hsec{border-color:#1f9d8b;border-radius:28px}.hgo{border-radius:999px;background:linear-gradient(180deg,#128277,#0c665e);box-shadow:0 10px 22px -12px #000}
+.hwide,.hgps{border-radius:999px}
+input,select,textarea,.dd{border-radius:14px}
+.tr{border-radius:18px}.stat{border-radius:18px}
+.tile{border-radius:24px;border-color:color-mix(in srgb,var(--f) 45%,var(--bd));background:color-mix(in srgb,var(--f) 16%,var(--card));box-shadow:var(--ombra);min-height:104px}
+/* icone piene colorate al posto delle emoji di menu e riquadri (il testo resta nella pagina) */
+nav button[data-f]>span,.tile[data-f]>span{font-size:0;position:relative;display:block;margin:0 auto 3px;background:linear-gradient(155deg,color-mix(in srgb,var(--f) 75%,#fff),var(--f) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+nav button[data-f]>span{width:34px;height:29px;border-radius:10px}
+.tile[data-f]>span{width:52px;height:52px;border-radius:16px;margin-bottom:8px}
+nav button[data-f]>span::after,.tile[data-f]>span::after{content:"";position:absolute;inset:18%;background:#fff;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+nav button[data-f].on{background:color-mix(in srgb,var(--f) 28%,transparent);color:color-mix(in srgb,var(--f) 30%,var(--tx))}
+@media(max-width:899px){
+ body{padding-bottom:120px}
+ nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;padding:6px;border:1px solid color-mix(in srgb,var(--tx) 14%,transparent);border-radius:30px;background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 18px 38px -16px rgba(0,0,0,.65)}
+ nav button{border-radius:24px}
+ .go,.bar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}.selbar{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+}
+@media(min-width:900px){nav button[data-f]>span{display:inline-block;margin:0;width:30px;height:28px;flex:none}}
+.ov{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.md{border-radius:32px 32px 0 0}
+
+/* Calendario: casella = carico della giornata, badge = tipo di evento */
+.cal .cell{border-radius:14px;min-height:78px;display:flex;flex-direction:column;align-items:stretch;gap:0;text-align:center}
+.cal .cell>span{font-weight:800;align-self:center}
+.k0{--k:var(--card)}.k1{--k:#173f66}.k2{--k:#665207}.k3{--k:#8a4808}.k4{--k:#8c2529}.kf{--k:#3b434f}
+#v .cal .cell,#v .mg .mc{background:var(--k)}
+.cal .cell.on{outline:3px solid var(--tx);outline-offset:-1px}.cal .cell.today{box-shadow:inset 0 0 0 2.5px #5b9bff}
+.cell em{border-radius:7px;background:#0f766e;box-shadow:0 0 0 1px rgba(255,255,255,.55);margin-top:3px}
+.cell em.ferie,.gleg em.ferie{background:#7c3aed!important}.cell em.permesso,.gleg em.permesso{background:#a81bb8!important}.cell em.malattia,.gleg em.malattia{background:#8a4b24!important}.cell em.modifica,.gleg em.modifica{background:#a85507!important}.cell em.hol,.gleg em.hol{background:#5b6472!important}
+.cell em.tk{display:none}
+.gb{display:flex;align-items:center;justify-content:center;gap:3px;height:18px;margin-top:3px;border-radius:7px;color:#fff;font:800 12px/1 system-ui,sans-serif;font-style:normal;background:var(--s);box-shadow:0 0 0 1px rgba(255,255,255,.55)}
+.gb::before{content:"";width:11px;height:11px;background:#fff;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.gb.piu{background:#324354}.gb.piu::before{display:none}
+.cleg{display:none}
+.gleg{margin-top:12px;border-top:1px solid var(--bd);font-size:13px}.gleg summary{cursor:pointer;font-weight:700;min-height:44px}.gleg h4{margin:8px 0 6px;font-size:13px}
+.gleg .g{display:flex;flex-wrap:wrap;gap:6px 12px}.gleg .g>span{display:inline-flex;align-items:center;gap:6px}
+.gleg .sw4{background:var(--k);width:22px;height:22px;border-radius:7px;border:1px solid color-mix(in srgb,var(--tx) 30%,transparent);flex:none}
+.gleg .gb{display:inline-flex;margin:0;min-width:34px;padding:0 5px}.gleg em{display:inline-block;width:18px;height:18px;border-radius:6px;background:#0f766e}
+.gleg .fn{width:24px;height:24px;border-radius:8px;background:var(--f);position:relative;flex:none}.gleg .fn::after{content:"";position:absolute;inset:5px;background:#fff;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+/* Agenda dei ticket: stesso carico e stessi badge */
+#v .mg .mc[class*=" k"]{border:1px solid var(--bd);color:var(--tx)}
+#v .mg .mc.now{border:2.5px solid #5b9bff}#v .mg .mc.selday{outline:3px solid var(--tx)}
+.gbs{display:flex;flex-direction:column;margin-top:2px}
+@media(max-width:999px){.mg .mc .chips{display:none!important}}
+@media(min-width:1000px){.gbs{display:none}}
+.gb[data-s=aperto]{--s:#1552f0;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M245%2C110.64A16%2C16%2C0%2C0%2C0%2C232%2C104H216V88a16%2C16%2C0%2C0%2C0-16-16H130.67L102.94%2C51.2a16.14%2C16.14%2C0%2C0%2C0-9.6-3.2H40A16%2C16%2C0%2C0%2C0%2C24%2C64V208h0a8%2C8%2C0%2C0%2C0%2C8%2C8H211.1a8%2C8%2C0%2C0%2C0%2C7.59-5.47l28.49-85.47A16.05%2C16.05%2C0%2C0%2C0%2C245%2C110.64ZM93.34%2C64%2C123.2%2C86.4A8%2C8%2C0%2C0%2C0%2C128%2C88h72v16H69.77a16%2C16%2C0%2C0%2C0-15.18%2C10.94L40%2C158.7V64Z%22/%3E%3C/svg%3E")}
+.gb[data-s=lav]{--s:#0e7490;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M232%2C96a72%2C72%2C0%2C0%2C1-100.94%2C66L79%2C222.22c-.12.14-.26.29-.39.42a32%2C32%2C0%2C0%2C1-45.26-45.26c.14-.13.28-.27.43-.39L94%2C124.94a72.07%2C72.07%2C0%2C0%2C1%2C83.54-98.78%2C8%2C8%2C0%2C0%2C1%2C3.93%2C13.19L144%2C80l5.66%2C26.35L176%2C112l40.65-37.52a8%2C8%2C0%2C0%2C1%2C13.19%2C3.93A72.6%2C72.6%2C0%2C0%2C1%2C232%2C96Z%22/%3E%3C/svg%3E")}
+.gb[data-s=attesa]{--s:#a85507;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M200%2C75.64V40a16%2C16%2C0%2C0%2C0-16-16H72A16%2C16%2C0%2C0%2C0%2C56%2C40V76a16.07%2C16.07%2C0%2C0%2C0%2C6.4%2C12.8L114.67%2C128%2C62.4%2C167.2A16.07%2C16.07%2C0%2C0%2C0%2C56%2C180v36a16%2C16%2C0%2C0%2C0%2C16%2C16H184a16%2C16%2C0%2C0%2C0%2C16-16V180.36a16.09%2C16.09%2C0%2C0%2C0-6.35-12.77L141.27%2C128l52.38-39.59A16.09%2C16.09%2C0%2C0%2C0%2C200%2C75.64ZM184%2C180.36V216H72V180l48-36v24a8%2C8%2C0%2C0%2C0%2C16%2C0V144.08Zm0-104.72L178.23%2C80H77.33L72%2C76V40H184Z%22/%3E%3C/svg%3E")}
+.gb[data-s=chiuso]{--s:#15803d;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M128%2C24A104%2C104%2C0%2C1%2C0%2C232%2C128%2C104.11%2C104.11%2C0%2C0%2C0%2C128%2C24Zm45.66%2C85.66-56%2C56a8%2C8%2C0%2C0%2C1-11.32%2C0l-24-24a8%2C8%2C0%2C0%2C1%2C11.32-11.32L112%2C148.69l50.34-50.35a8%2C8%2C0%2C0%2C1%2C11.32%2C11.32Z%22/%3E%3C/svg%3E")}
+.gb[data-s=urgente]{--s:#c81e1e;--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 256 256%22 fill=%22currentColor%22%3E%3Cpath d=%22M236.8%2C188.09%2C149.35%2C36.22h0a24.76%2C24.76%2C0%2C0%2C0-42.7%2C0L19.2%2C188.09a23.51%2C23.51%2C0%2C0%2C0%2C0%2C23.72A24.35%2C24.35%2C0%2C0%2C0%2C40.55%2C224h174.9a24.35%2C24.35%2C0%2C0%2C0%2C21.33-12.19A23.51%2C23.51%2C0%2C0%2C0%2C236.8%2C188.09ZM120%2C104a8%2C8%2C0%2C0%2C1%2C16%2C0v40a8%2C8%2C0%2C0%2C1-16%2C0Zm8%2C88a12%2C12%2C0%2C1%2C1%2C12-12A12%2C12%2C0%2C0%2C1%2C128%2C192Z%22/%3E%3C/svg%3E")}
+
+/* tema chiaro */
+:root[data-tema=light]{color-scheme:light;--bg:#eef2f6;--card:#fff;--card2:#f3f6fa;--tx:#101828;--mu:#536079;--bd:#d3dce8;--ac:#0a6cbb;--ombra:0 10px 26px -18px rgba(16,40,70,.45),inset 0 1px 0 #fff}
+:root[data-tema=light] header{color:#fff;background:linear-gradient(120deg,var(--f),color-mix(in srgb,var(--f) 68%,#000))}
+:root[data-tema=light] .k1{--k:#d6ecff}
+:root[data-tema=light] .k2{--k:#ffe27a}
+:root[data-tema=light] .k3{--k:#ffa53d}
+:root[data-tema=light] .k4{--k:#f57470}
+:root[data-tema=light] .kf{--k:#d5dbe2}
+:root[data-tema=light] .cal .cell.today{box-shadow:inset 0 0 0 2.5px #1552f0}
+:root[data-tema=light] .hq{background:#fff}
+:root[data-tema=light] .hq::placeholder{color:#77839a}
+:root[data-tema=light] .hchip{background:var(--card2);border-color:var(--bd)}
+:root[data-tema=light] .pt{background:var(--card2)}
+:root[data-tema=light] .pt a{color:#0a6cbb}
+:root[data-tema=light] .wt{background:#e4f0fc}
+:root[data-tema=light] .wtd{color:#26344d}
+:root[data-tema=light] .htk button.on{background:#dcecfb}
+:root[data-tema=light] .work .fin{color:#33456b}
+:root[data-tema=light] .hit mark{color:#0a6cbb}
+:root[data-tema=light] .hit.new{color:#0a5a9c}
+:root[data-tema=light] .hgh{background:#fff;border-color:var(--bd);color:var(--tx)}
+:root[data-tema=light] .hx .hgh{background:#0b1a33cc;border-color:#2c4a7a;color:#fff}
+:root[data-tema=light] .ctr.h{background:#e8eef6}
+:root[data-tema=light] .ctr.sub{background:#f5f8fc}
+:root[data-tema=light] .ctr .tc{color:#8a5200}
+:root[data-tema=light] .ctr.add{color:#0a5a9c}
+:root[data-tema=light] .hcnt{color:#7a4b00}
+:root[data-tema=light] .b-r{color:#8a6300}
+:root[data-tema=light] .b-d{color:#0a6cbb}
+:root[data-tema=light] .b-f{color:#14703f}
+:root[data-tema=light] .btn.del{color:#b42318;border-color:#e7a9a4}
+:root[data-tema=light] #toast{background:#101828;color:#fff}
+:root[data-tema=light] nav button{color:var(--tx)}
+:root[data-tema=light] nav button.on{color:color-mix(in srgb,var(--f) 70%,#000)}
+:root[data-tema=light] #v .mg .mc.now{border-color:#1552f0}

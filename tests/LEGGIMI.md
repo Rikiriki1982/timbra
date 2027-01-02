@@ -47,6 +47,7 @@ A ogni modifica GitHub apre l'app in un browser di prova, con un **database fint
 - Home con «📋 Da fare oggi» (anche gli scaduti) e «🕓 Recenti»: il dipendente vede solo i suoi ticket; toccandone uno l'anteprima ha già «🧭 Naviga» se c'è l'indirizzo
 - Home: toccando il cronometro del lavoro si modifica l'inizio; «➕ Inizia un altro lavoro» chiede se mettere in pausa l'altro o farli andare insieme (anche con «▶ Riprendi»)
 - cronometro del lavoro nel ticket (Avvio / Pausa / Fine lavori): ogni tecnico ha il suo, il totale precompila le ore di lavoro
+- grafica: tema scuro di partenza e scelta Chiaro/Scuro/Auto, calendario con casella = carico e badge = quantità (`grafica.spec.js`, nessuna scrittura nel database)
 
 Il risultato si vede su GitHub, scheda **Actions**: ✅ tutto bene, ❌ qualcosa si è rotto.
 
